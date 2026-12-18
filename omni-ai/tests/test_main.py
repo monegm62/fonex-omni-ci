@@ -1,0 +1,141 @@
+"""Unit and API tests for omni-ai Phase 0 foundation."""
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from app.auth import JwtAuthenticator, get_authenticator
+from app.celery_app import ping
+from app.config import Settings
+from app.main import app
+
+
+def _make_rsa_pair() -> tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return private_key, private_key.public_key()
+
+
+def _make_token(private_key: rsa.RSAPrivateKey, overrides: dict[str, object] | None = None) -> str:
+    now = datetime.now(UTC)
+    payload: dict[str, object] = {
+        "iss": "http://localhost:8088/auth/realms/fonex-omni",
+        "sub": "demo-sub-1",
+        "azp": "omni-web",
+        "email": "admin@demo.local",
+        "email_verified": True,
+        "omni_roles": ["omni_admin"],
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=10)).timestamp()),
+    }
+    if overrides:
+        payload.update(overrides)
+    return jwt.encode(payload, private_key, algorithm="RS256", headers={"kid": "test-kid"})
+
+
+class _StubJwkClient:
+    def __init__(self, public_key: rsa.RSAPublicKey) -> None:
+        self._public_key = public_key
+
+    def get_signing_key_from_jwt(self, _token: str) -> SimpleNamespace:
+        return SimpleNamespace(key=self._public_key)
+
+
+def _client_with_key(public_key: rsa.RSAPublicKey) -> TestClient:
+    settings = Settings()
+    auth = JwtAuthenticator(settings=settings, jwk_client=_StubJwkClient(public_key))  # type: ignore[arg-type]
+    app.dependency_overrides[get_authenticator] = lambda: auth
+    return TestClient(app)
+
+
+def test_health_endpoint() -> None:
+    client = TestClient(app)
+    res = client.get("/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ok"
+    assert body["service"] == "omni-ai"
+
+
+def test_info_requires_authentication() -> None:
+    app.dependency_overrides.clear()
+    client = TestClient(app)
+    res = client.get("/v1/info")
+    assert res.status_code == 401
+
+
+def test_info_and_rbac_with_valid_jwt() -> None:
+    priv, pub = _make_rsa_pair()
+    client = _client_with_key(pub)
+
+    admin_token = _make_token(priv, {"omni_roles": ["omni_admin"], "email": "admin@demo.local"})
+    res = client.get("/v1/info", headers={"Authorization": f"Bearer {admin_token}"})
+    assert res.status_code == 200
+    assert res.json()["actor_role"] == "admin"
+
+    admin_res = client.get("/v1/admin/status", headers={"Authorization": f"Bearer {admin_token}"})
+    assert admin_res.status_code == 200
+    assert admin_res.json()["schema"] == "omni_ai"
+
+    agent_token = _make_token(
+        priv,
+        {"omni_roles": [], "realm_access": {"roles": ["omni_agent"]}, "email": "agent@demo.local"},
+    )
+    forbidden_res = client.get(
+        "/v1/admin/status", headers={"Authorization": f"Bearer {agent_token}"}
+    )
+    assert forbidden_res.status_code == 403
+
+
+def test_rejects_audience_mismatch_and_missing_email() -> None:
+    priv, pub = _make_rsa_pair()
+    client = _client_with_key(pub)
+
+    bad_aud = _make_token(priv, {"azp": "wrong-client", "aud": "wrong-client"})
+    assert client.get("/v1/info", headers={"Authorization": f"Bearer {bad_aud}"}).status_code == 401
+
+    no_email = _make_token(priv, {"email": ""})
+    res_no_email = client.get("/v1/info", headers={"Authorization": f"Bearer {no_email}"})
+    assert res_no_email.status_code == 401
+
+
+def test_rejects_unverified_email_and_missing_omni_role() -> None:
+    priv, pub = _make_rsa_pair()
+    client = _client_with_key(pub)
+
+    unverified = _make_token(priv, {"email_verified": False})
+    assert (
+        client.get("/v1/info", headers={"Authorization": f"Bearer {unverified}"}).status_code
+        == 403
+    )
+
+    no_role = _make_token(priv, {"omni_roles": [], "realm_access": {"roles": ["offline_access"]}})
+    assert client.get("/v1/info", headers={"Authorization": f"Bearer {no_role}"}).status_code == 403
+
+
+def test_production_settings_fail_fast_without_oidc_config() -> None:
+    with pytest.raises(ValueError, match="OMNI_OIDC_ISSUER"):
+        Settings(app_env="production")
+
+    with pytest.raises(ValueError, match="localhost"):
+        Settings(
+            app_env="production",
+            omni_oidc_issuer="http://localhost:8088/auth/realms/fonex-omni",
+            omni_oidc_jwks_url="https://auth.example.com/certs",
+            omni_oidc_client_id="omni-web",
+        )
+
+    valid = Settings(
+        app_env="production",
+        omni_oidc_issuer="https://auth.example.com/realms/fonex-omni",
+        omni_oidc_jwks_url="https://auth.example.com/realms/fonex-omni/protocol/openid-connect/certs",
+        omni_oidc_client_id="omni-web",
+    )
+    assert valid.omni_oidc_client_id == "omni-web"
+
+
+def test_celery_ping_task() -> None:
+    assert ping() == {"status": "pong"}
