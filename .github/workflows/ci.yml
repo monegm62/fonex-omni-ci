@@ -1,0 +1,287 @@
+name: Fonex Omni CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'phase-*']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guardrails:
+    name: Guardrails (Read-only docs, MIT-only, No Real Data)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify read-only input directories are untouched
+        if: github.event_name == 'pull_request'
+        run: |
+          CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- docs/spec docs/reference-screens docs/research)
+          if [ -n "$CHANGED" ]; then
+            echo "ERROR: Read-only input directories were modified:"
+            echo "$CHANGED"
+            exit 1
+          fi
+      - name: Run repository guardrails scanner
+        run: node scripts/guardrails.mjs
+
+  omni-web:
+    name: omni-web (Lint, Typecheck, i18n, Vitest >=80%, Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omni-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run check:i18n
+      - run: npm test
+      - run: npm run build
+
+  omni-ai:
+    name: omni-ai (Ruff, Mypy, Pytest >=80%)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omni-ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -e ".[dev]"
+      - run: ruff check app tests
+      - run: mypy app
+      - run: pytest
+
+  omni-flows:
+    name: omni-flows (Lint, Typecheck, Vitest >=80%, Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omni-flows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  omni-voice:
+    name: omni-voice (Lint, Typecheck, Vitest >=80%, Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: omni-voice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  widget:
+    name: widget (Lint, Typecheck, Vitest >=80%, Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  omni-core:
+    name: omni-core (RuboCop, Migrations up/down/up, RSpec >=80%)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_test_password
+          POSTGRES_DB: chatwoot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: chatwoot
+    env:
+      RAILS_ENV: test
+      DISABLE_ENTERPRISE: 'true'
+      DISABLE_BOOTSNAP_COMPILE_CACHE: '1'
+      CW_EDITION: ce
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: chatwoot_test
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: postgres_test_password
+      REDIS_URL: redis://127.0.0.1:6379/0
+      SECRET_KEY_BASE: ci_test_only_secret_key_base_0123456789abcdef0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y libpq-dev libyaml-dev libvips postgresql-client
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4.13'
+          working-directory: chatwoot
+          bundler-cache: false
+      - name: Install gems
+        run: bundle install --jobs 4 --retry 3
+      - name: RuboCop on engines/omni_core
+        run: bundle exec rubocop -c engines/omni_core/.rubocop.yml engines/omni_core
+      - name: Prepare DB & test reversible omni_core migrations (up -> down -> up)
+        run: |
+          bundle exec rails db:schema:load
+          bundle exec rails db:migrate
+          bundle exec rails db:migrate:down VERSION=20261220200002
+          bundle exec rails db:migrate:down VERSION=20261220200001
+          bundle exec rails db:migrate:down VERSION=20261220000010
+          bundle exec rails db:migrate:down VERSION=20261220000009
+          bundle exec rails db:migrate:down VERSION=20261220000008
+          bundle exec rails db:migrate:down VERSION=20261220000007
+          bundle exec rails db:migrate:down VERSION=20261220000006
+          bundle exec rails db:migrate:down VERSION=20261220000005
+          bundle exec rails db:migrate:down VERSION=20261220000004
+          bundle exec rails db:migrate:down VERSION=20261220000003
+          bundle exec rails db:migrate:down VERSION=20261220000002
+          bundle exec rails db:migrate:down VERSION=20261220000001
+          bundle exec rails db:migrate:down VERSION=20261219000004
+          bundle exec rails db:migrate:down VERSION=20261219000003
+          bundle exec rails db:migrate:down VERSION=20261219000002
+          bundle exec rails db:migrate:down VERSION=20261219000001
+          bundle exec rails db:migrate:down VERSION=20261218000001
+          bundle exec rails db:migrate:down VERSION=20261217000002
+          bundle exec rails db:migrate:down VERSION=20261217000001
+          bundle exec rails db:migrate:down VERSION=20261216000006
+          bundle exec rails db:migrate:down VERSION=20261216000005
+          bundle exec rails db:migrate:down VERSION=20261216000004
+          bundle exec rails db:migrate:down VERSION=20261216000003
+          bundle exec rails db:migrate:down VERSION=20261216000002
+          bundle exec rails db:migrate:down VERSION=20261216000001
+          bundle exec rails db:migrate:down VERSION=20261215000004
+          bundle exec rails db:migrate:down VERSION=20261215000003
+          bundle exec rails db:migrate:down VERSION=20261215000002
+          bundle exec rails db:migrate:down VERSION=20261215000001
+          bundle exec rails db:migrate:down VERSION=20261214000005
+          bundle exec rails db:migrate:down VERSION=20261214000004
+          bundle exec rails db:migrate:down VERSION=20261214000003
+          bundle exec rails db:migrate:down VERSION=20261214000002
+          bundle exec rails db:migrate:down VERSION=20261214000001
+          bundle exec rails db:migrate
+      - name: Run omni_core RSpec suite (SimpleCov >= 80%)
+        run: bundle exec rspec engines/omni_core/spec
+
+  omni-core-load:
+    name: omni-core Phase 6 Scale & EXPLAIN (200k/2M/500k/50k)
+    runs-on: ubuntu-latest
+    needs: [omni-core]
+    defaults:
+      run:
+        working-directory: chatwoot
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: chatwoot_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      RAILS_ENV: test
+      CW_EDITION: ce
+      RUN_PHASE6_LOAD_SPEC: '1'
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: chatwoot_test
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: postgres_test_password
+      REDIS_URL: redis://127.0.0.1:6379/0
+      SECRET_KEY_BASE: ci_test_only_secret_key_base_0123456789abcdef0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y libpq-dev libyaml-dev libvips postgresql-client
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4.13'
+          working-directory: chatwoot
+          bundler-cache: false
+      - name: Install gems
+        run: bundle install --jobs 4 --retry 3
+      - name: Prepare DB & run Phase 6 scale/EXPLAIN spec
+        run: |
+          bundle exec rails db:schema:load
+          bundle exec rails db:migrate
+          bundle exec rspec engines/omni_core/spec/requests/omni/api/v1/phase6_load_spec.rb
+
+  e2e-playwright:
+    name: E2E Playwright (1536x864 Shell, RTL, User Menu, Health, Workspaces)
+    runs-on: ubuntu-latest
+    needs: [omni-web]
+    defaults:
+      run:
+        working-directory: omni-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        env:
+          VITE_ENABLE_PHASE_PLACEHOLDERS: 'true'
+      - run: npm run test:e2e

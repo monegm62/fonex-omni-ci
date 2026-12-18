@@ -1,0 +1,217 @@
+import { create } from 'zustand';
+import {
+  OmniApiClient,
+  type OmniUserProfile,
+  type OmniWorkspaceSummary,
+} from '@/app/api';
+import { getOidcManager } from '@/app/oidc';
+import { setAppLocale, type SupportedLocale } from '@/app/i18n';
+import { applyBrandTokens, DEFAULT_BRANDING, type WorkspaceBranding } from '@/design-system/branding';
+import type { OmniRole } from '@/app/navigation';
+import { resetAllFeatureStores } from '@/stores/resetAllStores';
+
+const WORKSPACE_STORAGE_KEY = 'fonex_omni_workspace_id';
+
+function loadSavedWorkspaceId(): number | null {
+  if (typeof window === 'undefined' || typeof window.localStorage?.getItem !== 'function') {
+    return null;
+  }
+  const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+export interface AuthState {
+  api: OmniApiClient;
+  accessToken: string | null;
+  user: OmniUserProfile | null;
+  role: OmniRole;
+  permissions: Record<string, boolean>;
+  activeWorkspace: OmniWorkspaceSummary | null;
+  workspaces: OmniWorkspaceSummary[];
+  branding: WorkspaceBranding;
+  selectedWorkspaceId: number | null;
+  initialized: boolean;
+  loading: boolean;
+  error: string | null;
+  isAuthenticated: boolean;
+  initialize: () => Promise<void>;
+  hydrateFromApi: () => Promise<void>;
+  loginWithKeycloak: () => Promise<void>;
+  completeOidcCallback: () => Promise<void>;
+  selectWorkspace: (workspaceId: number) => Promise<void>;
+  updateLanguage: (locale: SupportedLocale) => Promise<void>;
+  updateBranding: (nextBranding: WorkspaceBranding) => Promise<void>;
+  logout: () => Promise<void>;
+  reset: () => void;
+}
+
+let inFlightInitialize: Promise<void> | null = null;
+
+export const useAuthStore = create<AuthState>((set, get) => {
+  const api = new OmniApiClient({
+    getToken: () => get().accessToken,
+    getWorkspaceId: () => get().selectedWorkspaceId,
+  });
+
+  return {
+    api,
+    accessToken: null,
+    user: null,
+    role: 'agent',
+    permissions: {},
+    activeWorkspace: null,
+    workspaces: [],
+    branding: { ...DEFAULT_BRANDING },
+    selectedWorkspaceId: loadSavedWorkspaceId(),
+    initialized: false,
+    loading: false,
+    error: null,
+    isAuthenticated: false,
+
+    hydrateFromApi: async () => {
+      const me = await get().api.getMe();
+      const nextWorkspaceId = me.active_workspace?.id ?? get().selectedWorkspaceId;
+      if (me.active_workspace && typeof window !== 'undefined') {
+        window.localStorage.setItem(WORKSPACE_STORAGE_KEY, String(me.active_workspace.id));
+      }
+
+      set((s) => ({
+        user: me.user,
+        role: me.role,
+        permissions: me.permissions,
+        activeWorkspace: me.active_workspace,
+        workspaces: me.workspaces,
+        branding: me.branding,
+        selectedWorkspaceId: nextWorkspaceId,
+        isAuthenticated: Boolean(s.accessToken && me.user),
+      }));
+
+      applyBrandTokens(me.branding);
+      if (me.user.preferred_locale === 'ar' || me.user.preferred_locale === 'en') {
+        setAppLocale(me.user.preferred_locale);
+      }
+    },
+
+    initialize: async () => {
+      if (get().initialized) return;
+      if (inFlightInitialize) return inFlightInitialize;
+
+      inFlightInitialize = (async () => {
+        set({ loading: true, error: null });
+        try {
+          const oidcUser = await getOidcManager().getUser();
+          if (oidcUser && !oidcUser.expired && oidcUser.access_token) {
+            set({ accessToken: oidcUser.access_token });
+            await get().hydrateFromApi();
+          }
+        } catch (err) {
+          set({
+            error: err instanceof Error ? err.message : 'Session initialization failed',
+            accessToken: null,
+            user: null,
+            isAuthenticated: false,
+          });
+        } finally {
+          set({ loading: false, initialized: true });
+          inFlightInitialize = null;
+        }
+      })();
+
+      return inFlightInitialize;
+    },
+
+    loginWithKeycloak: async () => {
+      await getOidcManager().signinRedirect();
+    },
+
+    completeOidcCallback: async () => {
+      set({ loading: true, error: null });
+      try {
+        const oidcUser = await getOidcManager().signinRedirectCallback();
+        set({ accessToken: oidcUser.access_token });
+        await get().hydrateFromApi();
+        set({ initialized: true });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'OIDC callback failed' });
+        throw err;
+      } finally {
+        set({ loading: false });
+      }
+    },
+
+    selectWorkspace: async (workspaceId: number) => {
+      set({ selectedWorkspaceId: workspaceId });
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(WORKSPACE_STORAGE_KEY, String(workspaceId));
+      }
+      resetAllFeatureStores();
+      await get().hydrateFromApi();
+    },
+
+    updateLanguage: async (locale: SupportedLocale) => {
+      setAppLocale(locale);
+      const currentUser = get().user;
+      if (currentUser) {
+        set({ user: { ...currentUser, preferred_locale: locale } });
+      }
+      if (get().accessToken) {
+        await get().api.updatePreferences(locale);
+      }
+    },
+
+    updateBranding: async (nextBranding: WorkspaceBranding) => {
+      const ws = get().activeWorkspace;
+      if (!ws) return;
+      const res = await get().api.updateWorkspaceBranding(ws.id, nextBranding);
+      set({ branding: res.branding });
+      applyBrandTokens(res.branding);
+    },
+
+    logout: async () => {
+      try {
+        if (get().accessToken) {
+          await get().api.logout();
+        }
+      } catch {
+        // Proceed with local & Keycloak logout even if audit endpoint fails
+      }
+
+      resetAllFeatureStores();
+      set({
+        accessToken: null,
+        user: null,
+        role: 'agent',
+        permissions: {},
+        activeWorkspace: null,
+        workspaces: [],
+        isAuthenticated: false,
+      });
+
+      try {
+        await getOidcManager().signoutRedirect();
+      } catch {
+        await getOidcManager().removeUser();
+      }
+    },
+
+    reset: () => {
+      inFlightInitialize = null;
+      set({
+        accessToken: null,
+        user: null,
+        role: 'agent',
+        permissions: {},
+        activeWorkspace: null,
+        workspaces: [],
+        branding: { ...DEFAULT_BRANDING },
+        selectedWorkspaceId: loadSavedWorkspaceId(),
+        initialized: false,
+        loading: false,
+        error: null,
+        isAuthenticated: false,
+      });
+    },
+  };
+});

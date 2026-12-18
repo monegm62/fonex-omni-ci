@@ -1,0 +1,115 @@
+# frozen_string_literal: true
+
+module Omni
+  module ConversationRoutingConcern
+    extend ActiveSupport::Concern
+
+    included do
+      after_commit :omni_route_on_create, on: :create
+      after_commit :omni_handle_after_update, on: :update
+    end
+
+    private
+
+    def omni_route_on_create
+      omni_notify_monitor!('conversation.created')
+      return if assignee_id.present? || !open?
+      return unless omni_routed_inbox?
+
+      Omni::RoutingEngine.new(account: account).route_conversation!(self)
+    rescue StandardError => e
+      log_and_retry_routing_failure('create', e)
+    end
+
+    def omni_handle_after_update
+      omni_clear_pending_handover_on_reply! if saved_change_to_waiting_since? && waiting_since.nil? && open? && assignee_id.present?
+
+      if saved_change_to_status?
+        if resolved? || snoozed?
+          complete_active_queue_entries!
+        elsif omni_reopened_from_resolved_or_snoozed?
+          omni_route_reopened_conversation!
+        end
+      end
+
+      omni_notify_monitor!('conversation.updated') if omni_monitor_fields_changed?
+    end
+
+    def omni_monitor_fields_changed?
+      saved_change_to_status? || saved_change_to_assignee_id? || saved_change_to_team_id? ||
+        saved_change_to_waiting_since? || saved_change_to_first_reply_created_at?
+    end
+
+    # When an assigned agent replies, Chatwoot clears waiting_since -> clear handover_deadline_at
+    # so the conversation transitions immediately from Pending to Active in Realtime Monitor (🟠 2).
+    def omni_clear_pending_handover_on_reply!
+      Omni::QueueEntry.for_account(account_id)
+                      .where(conversation_id: id, status: 'assigned', assigned_user_id: assignee_id)
+                      .where.not(handover_deadline_at: nil)
+                      .update_all(handover_deadline_at: nil, updated_at: Time.current)
+    rescue StandardError => e
+      Rails.logger.warn("[Omni::ConversationRoutingConcern] Failed clearing handover deadline for #{id}: #{e.message}")
+    end
+
+    def omni_reopened_from_resolved_or_snoozed?
+      prev_status, next_status = saved_change_to_status
+      %w[resolved snoozed].include?(prev_status.to_s) && next_status.to_s == 'open'
+    end
+
+    def omni_route_reopened_conversation!
+      prev_status = saved_change_to_status.first.to_s
+      record_unsnoozed_event! if prev_status == 'snoozed'
+      return unless omni_routed_inbox?
+      return if assignee_id.present? && Omni::AgentState.for_account(account_id).ready.exists?(user_id: assignee_id)
+
+      update!(assignee_id: nil) if assignee_id.present?
+      Omni::RoutingEngine.new(account: account).route_conversation!(self)
+    rescue StandardError => e
+      log_and_retry_routing_failure('reopen', e)
+    end
+
+    def record_unsnoozed_event!
+      Omni::ConversationEvent.record!(
+        account: account, conversation: self,
+        event_type: 'unsnoozed', summary: 'Conversation reopened after snooze'
+      )
+    rescue StandardError => e
+      Rails.logger.error("[Omni::ConversationRoutingConcern] Failed recording unsnoozed event for #{id}: #{e.message}")
+    end
+
+    # Completes active queue entries + drains freed assignee once, including conversations
+    # without a queue entry (manual joins, outbound email/template) (Phase 4 review 🔴 1).
+    def complete_active_queue_entries!
+      engine = Omni::RoutingEngine.new(account: account)
+      if Omni::QueueEntry.for_account(account_id).where(conversation_id: id).active.exists?
+        engine.complete_for_conversation!(self)
+      else
+        freed_id = assignee_id || assignee_id_before_last_save
+        freed_user = freed_id ? ::User.find_by(id: freed_id) : nil
+        engine.drain_for_agent!(freed_user) if freed_user
+      end
+    rescue StandardError => e
+      Rails.logger.error(
+        "[Omni::ConversationRoutingConcern] Complete failed for conversation #{id}: #{e.class}: #{e.message}"
+      )
+    end
+
+    def omni_notify_monitor!(reason)
+      Omni::MonitorSnapshotPublisher.notify!(account_id: account_id, reason: reason)
+    rescue StandardError => e
+      Rails.logger.warn("[Omni::ConversationRoutingConcern] Monitor notify failed for #{id}: #{e.message}")
+    end
+
+    def omni_routed_inbox?
+      Omni::RoutingRule.for_account(account_id).where(inbox_id: inbox_id).enabled_rules.exists?
+    end
+
+    def log_and_retry_routing_failure(phase, error)
+      Rails.logger.error(
+        "[Omni::ConversationRoutingConcern] Route failed on #{phase} for conversation #{id}: " \
+        "#{error.class}: #{error.message}"
+      )
+      Omni::ConversationRouteRetryJob.perform_later(account_id, id)
+    end
+  end
+end
