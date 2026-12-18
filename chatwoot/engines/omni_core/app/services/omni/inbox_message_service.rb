@@ -1,0 +1,143 @@
+# frozen_string_literal: true
+
+module Omni
+  # Handles Unified Inbox messaging (Messages, Whisper, Notes) and WhatsApp Cloud
+  # template sends with strict assignee ownership (🔴 1) and 24h window checks (🟠 4).
+  class InboxMessageService
+    class ForbiddenError < StandardError; end
+    class ValidationError < StandardError; end
+    class WindowExpiredError < StandardError; end
+
+    def initialize(account:, user:, role:, request: nil)
+      @account = account
+      @user = user
+      @role = role.to_s
+      @request = request
+    end
+
+    def create_message!(conversation, params:)
+      mode = (params[:mode].presence || 'message').to_s
+      raise ValidationError, 'mode must be message, whisper, or note' unless %w[message whisper note].include?(mode)
+
+      authorize_message!(conversation, mode)
+      enforce_reply_window!(conversation) if mode == 'message'
+
+      builder_params = build_message_params(params, mode)
+      msg = ::Messages::MessageBuilder.new(@user, conversation, builder_params).perform
+      clear_pending_handover!(conversation) if mode == 'message'
+      msg
+    end
+
+    def send_template!(conversation, params:)
+      authorize_message!(conversation, 'message')
+      channel = conversation.inbox.channel
+      raise ValidationError, 'Templates can only be sent on WhatsApp Cloud channels' unless channel.is_a?(::Channel::Whatsapp)
+
+      tpl = find_approved_template!(channel, params[:template_name], params[:language])
+      body_params = Array(params[:body_params]).map(&:to_s)
+      rendered = render_template_body(tpl, body_params)
+      tpl_attrs = build_template_additional_attrs(tpl, body_params, params)
+
+      msg = conversation.messages.create!(
+        account: @account, inbox: conversation.inbox, sender: @user,
+        message_type: :template, content: rendered, additional_attributes: tpl_attrs
+      )
+      clear_pending_handover!(conversation)
+      msg
+    end
+
+    def list_templates(channel_config)
+      channel = channel_config.inbox.channel
+      return [] unless channel.is_a?(::Channel::Whatsapp)
+
+      Array(channel.message_templates).select { |t| t['status'].to_s.casecmp?('approved') }.map do |tpl|
+        body_text = template_body_text(tpl)
+        {
+          name: tpl['name'], language: tpl['language'], category: tpl['category'],
+          status: tpl['status'], components: tpl['components'] || [],
+          body_text: body_text, variable_count: body_text.scan(/\{\{\d+\}\}/).uniq.length
+        }
+      end
+    end
+
+    private
+
+    # Single-pass substitution so a value containing {{2}} is never re-expanded (🟡 12, Phase 3 carry-over).
+    def render_template_body(tpl, body_params)
+      template_body_text(tpl).gsub(/\{\{(\d+)\}\}/) do |match|
+        idx = Regexp.last_match(1).to_i - 1
+        idx >= 0 && idx < body_params.length ? body_params[idx] : match
+      end
+    end
+
+    # Clears handover_deadline_at immediately when the assigned agent sends a public reply
+    # so Realtime Monitor transitions the conversation from Pending to Active right away (🟠 2).
+    def clear_pending_handover!(conversation)
+      updated = Omni::QueueEntry.for_account(@account.id)
+                                .where(conversation_id: conversation.id, status: 'assigned', assigned_user_id: @user.id)
+                                .where.not(handover_deadline_at: nil)
+                                .update_all(handover_deadline_at: nil, updated_at: Time.current)
+      Omni::MonitorSnapshotPublisher.notify!(account_id: @account.id, reason: 'agent.replied') if updated.positive?
+    end
+
+    def authorize_message!(conversation, mode)
+      return if conversation.assignee_id == @user.id
+      return if %w[whisper note].include?(mode) && Omni::Rbac.at_least?(@role, 'supervisor')
+
+      raise ForbiddenError, 'Only the assigned agent can send public replies; join the conversation first'
+    end
+
+    def enforce_reply_window!(conversation)
+      return if conversation.can_reply?
+
+      raise WindowExpiredError, 'Outside 24-hour customer service window; send an approved template instead'
+    end
+
+    def build_message_params(params, mode)
+      is_private = %w[whisper note].include?(mode)
+      out = {
+        content: params[:content].to_s,
+        message_type: 'outgoing',
+        private: is_private,
+        attachments: params[:attachments],
+        content_attributes: is_private ? { 'omni_kind' => mode } : {}
+      }
+      if !is_private && params[:subject].present?
+        out[:subject] = params[:subject]
+        out[:cc_emails] = params[:cc_emails]
+        out[:bcc_emails] = params[:bcc_emails]
+      end
+      out
+    end
+
+    def find_approved_template!(channel, name, language)
+      tpl = Array(channel.message_templates).find do |item|
+        item['name'].to_s == name.to_s &&
+          (language.blank? || item['language'].to_s == language.to_s) &&
+          item['status'].to_s.casecmp?('approved')
+      end
+      raise ValidationError, "Approved template '#{name}' not found on this WhatsApp channel" unless tpl
+
+      tpl
+    end
+
+    def template_body_text(tpl)
+      body_comp = Array(tpl['components']).find { |c| c['type'].to_s.casecmp?('body') }
+      body_comp ? body_comp['text'].to_s : tpl['name'].to_s
+    end
+
+    def build_template_additional_attrs(tpl, body_params, params)
+      indexed = body_params.each_with_index.to_h { |val, idx| [(idx + 1).to_s, val] }
+      {
+        'template_params' => {
+          'name' => tpl['name'].to_s, 'category' => tpl['category'].to_s, 'language' => tpl['language'].to_s,
+          'processed_params' => {
+            'body' => indexed,
+            'header' => Array(params[:header_params]).map(&:to_s),
+            'buttons' => Array(params[:button_params]).map(&:to_s)
+          }
+        }
+      }
+    end
+  end
+end

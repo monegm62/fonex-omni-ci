@@ -1,0 +1,110 @@
+"""omni-ai asks omni-core for a browser user's workspace role, with a short cache."""
+
+import httpx
+import pytest
+from fastapi import HTTPException
+
+from app.auth import AuthenticatedActor
+from app.config import Settings
+from app.service_token import verify
+from app.workspace import WorkspaceAccessClient, parse_workspace_id
+
+ACTOR = AuthenticatedActor("sub-9", "sup@demo.local", "supervisor")
+
+
+def _settings() -> Settings:
+    return Settings(omni_core_url="http://core.test", omni_service_token_secret="ws-secret")
+
+
+def test_resolves_through_omni_core_with_a_service_token_and_caches() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        token = request.headers["authorization"].removeprefix("Bearer ")
+        claims = verify(token, "ws-secret", audience="omni-core", issuer="omni-ai")
+        assert claims["account_id"] == 5
+        assert request.url.params["sub"] == "sub-9"
+        return httpx.Response(200, json={"account_id": 5, "user_id": 77, "role": "supervisor"})
+
+    access = WorkspaceAccessClient(
+        _settings(), client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    first = access.resolve(ACTOR, 5)
+    second = access.resolve(ACTOR, 5)
+    assert first is not None and (first.account_id, first.user_id, first.role) == (
+        5,
+        77,
+        "supervisor",
+    )
+    assert second == first
+    assert len(calls) == 1
+    assert str(calls[0].url).startswith("http://core.test/api/omni/internal/v1/workspace-access")
+
+
+def test_not_a_member_and_core_down() -> None:
+    access = WorkspaceAccessClient(
+        _settings(),
+        client=httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(404))),
+    )
+    assert access.resolve(ACTOR, 6) is None
+
+    access = WorkspaceAccessClient(
+        _settings(),
+        client=httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(500))),
+    )
+    with pytest.raises(HTTPException) as err:
+        access.resolve(ACTOR, 6)
+    assert err.value.status_code == 503
+
+
+def test_cache_is_per_workspace_expires_and_never_keeps_a_refusal() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        workspace = verify(
+            request.headers["authorization"].removeprefix("Bearer "),
+            "ws-secret",
+            audience="omni-core",
+            issuer="omni-ai",
+        )["account_id"]
+        if workspace == 8:
+            return httpx.Response(404)
+        return httpx.Response(200, json={"account_id": workspace, "user_id": 1, "role": "admin"})
+
+    mock = httpx.Client(transport=httpx.MockTransport(handler))
+    access = WorkspaceAccessClient(_settings(), client=mock)
+    first, second = access.resolve(ACTOR, 5), access.resolve(ACTOR, 6)
+    assert first is not None and second is not None
+    assert (first.account_id, second.account_id) == (5, 6)
+    assert len(calls) == 2
+    # The subject is sent with its issuer: a subject is unique only per issuer.
+    assert calls[0].url.params["iss"] == _settings().omni_oidc_issuer
+
+    assert access.resolve(ACTOR, 8) is None
+    assert access.resolve(ACTOR, 8) is None
+    assert len(calls) == 4
+
+    expiring = WorkspaceAccessClient(
+        Settings(
+            omni_core_url="http://core.test",
+            omni_service_token_secret="ws-secret",
+            workspace_access_cache_seconds=0,
+        ),
+        client=mock,
+    )
+    expiring.resolve(ACTOR, 5)
+    expiring.resolve(ACTOR, 5)
+    assert len(calls) == 6
+
+
+@pytest.mark.parametrize("raw", [None, "", "0", "-3", "²", "٣", "1" * 19, "7a"])
+def test_workspace_header_must_be_plain_digits(raw: str | None) -> None:
+    with pytest.raises(HTTPException) as err:
+        parse_workspace_id(raw)
+    assert err.value.status_code == 400
+
+
+def test_workspace_header_accepts_a_normal_id() -> None:
+    assert parse_workspace_id("42") == 42
