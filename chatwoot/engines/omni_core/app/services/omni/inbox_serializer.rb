@@ -1,0 +1,137 @@
+# frozen_string_literal: true
+
+module Omni
+  class InboxSerializer
+    def initialize(account:, user:, role:, setting: nil)
+      @account = account
+      @user = user
+      @role = role.to_s
+      @setting = setting || Omni::WorkspaceSetting.find_by(account_id: account.id) ||
+                 Omni::WorkspaceSetting.new(account_id: account.id)
+      @channel_configs = Omni::ChannelConfig.where(account_id: account.id).index_by(&:inbox_id)
+      @workgroups = Omni::Workgroup.for_account(account.id).index_by(&:chatwoot_team_id)
+      @labels = Omni::ConversationLabel.for_account(account.id).index_by(&:slug)
+      @contact_serializer = Omni::InboxContactSerializer.new(
+        setting: @setting, workgroups: @workgroups, labels: @labels
+      )
+    end
+
+    def serialize_summary(conv, last_msg: nil, unread_count: 0)
+      cfg = @channel_configs[conv.inbox_id]
+      wg = @workgroups[conv.team_id]
+      {
+        id: conv.id, display_id: conv.display_id, status: conv.status,
+        snoozed_until: conv.snoozed_until&.iso8601, priority: conv.priority,
+        last_activity_at: conv.last_activity_at&.iso8601, created_at: conv.created_at.iso8601,
+        unread_count: unread_count.to_i, can_reply: conv.can_reply?,
+        is_bot_handled: conv.pending? || conv.assignee_agent_bot_id.present?,
+        channel: serialize_channel(conv.inbox, cfg),
+        workgroup: wg ? { id: wg.id, name: wg.name, priority: wg.priority } : nil,
+        assignee: serialize_user(conv.assignee),
+        contact: @contact_serializer.serialize_summary(conv.contact),
+        labels: @contact_serializer.serialize_labels(conv.cached_label_list_array),
+        last_message: last_msg ? serialize_message_preview(last_msg) : nil
+      }
+    end
+
+    def serialize_detail(conv, read_only: false)
+      is_assignee = conv.assignee_id == @user.id
+      investigate = read_only
+      can_whisper = !investigate && (is_assignee || Omni::Rbac.at_least?(@role, 'supervisor'))
+      can_join = !investigate && !is_assignee && (conv.assignee_id.nil? || Omni::Rbac.at_least?(@role, 'supervisor'))
+      active_entry = Omni::QueueEntry.for_account(@account.id).where(conversation_id: conv.id).active.first
+      comments = Omni::SocialComment.where(account_id: @account.id, conversation_id: conv.id)
+                                    .order(created_at: :desc).limit(10)
+
+      serialize_summary(conv).merge(
+        contact: @contact_serializer.serialize_full(conv.contact),
+        read_only: investigate || !is_assignee,
+        investigate_mode: investigate,
+        is_assignee: is_assignee,
+        requires_join: !investigate && !is_assignee,
+        can_join: can_join, can_whisper: can_whisper, can_write: !investigate && is_assignee,
+        queue_entry: serialize_queue_entry(active_entry),
+        social_comments: comments.map { |c| serialize_social_comment(c) }
+      )
+    end
+
+    def serialize_message(msg)
+      {
+        id: msg.id, conversation_id: msg.conversation_id,
+        content: msg.content.to_s, message_type: msg.message_type,
+        mode: resolve_message_kind(msg), private: msg.private?, status: msg.status,
+        sender_type: msg.sender_type, sender_id: msg.sender_id,
+        sender_name: msg.sender&.try(:name) || (msg.incoming? ? 'Customer' : 'System'),
+        sender_initials: @contact_serializer.initials_for(msg.sender&.try(:name)),
+        content_attributes: msg.content_attributes || {},
+        template_params: msg.additional_attributes&.dig('template_params'),
+        attachments: msg.attachments.map { |a| @contact_serializer.serialize_attachment(a, msg.id) },
+        created_at: msg.created_at.iso8601
+      }
+    end
+
+    def serialize_event(event)
+      {
+        id: event.id, event_type: event.event_type, summary: event.summary,
+        actor_user_id: event.actor_user_id, actor_name: event.actor_user&.name,
+        metadata: event.metadata, occurred_at: event.occurred_at.iso8601
+      }
+    end
+
+    delegate :serialize_attachment, :serialize_session, to: :@contact_serializer
+
+    def serialize_contact_full(contact)
+      @contact_serializer.serialize_full(contact)
+    end
+
+    private
+
+    def serialize_channel(inbox, cfg)
+      {
+        id: cfg&.id || inbox.id, inbox_id: inbox.id,
+        name: cfg&.brand_label.presence || inbox.name,
+        kind: cfg&.channel_kind || inbox.channel_type.to_s.demodulize.underscore
+      }
+    end
+
+    def serialize_user(user)
+      return nil unless user
+
+      { id: user.id, name: user.display_name.presence || user.name, initials: @contact_serializer.initials_for(user.name) }
+    end
+
+    def serialize_message_preview(msg)
+      {
+        id: msg.id, content: msg.content.to_s.truncate(140),
+        has_attachment: msg.attachments.any?, message_type: msg.message_type,
+        created_at: msg.created_at.iso8601
+      }
+    end
+
+    def serialize_queue_entry(entry)
+      return nil unless entry
+
+      {
+        id: entry.id, status: entry.status, priority: entry.priority,
+        handover_count: entry.handover_count, enqueued_at: entry.enqueued_at.iso8601,
+        assigned_at: entry.assigned_at&.iso8601, handover_deadline_at: entry.handover_deadline_at&.iso8601
+      }
+    end
+
+    def serialize_social_comment(comment)
+      {
+        id: comment.id, platform: comment.platform, author_name: comment.commenter_name,
+        body: comment.body, is_hidden: comment.is_hidden, is_deleted: comment.is_deleted,
+        replied_at: nil, replied_dm_at: comment.dm_replied_at&.iso8601
+      }
+    end
+
+    def resolve_message_kind(msg)
+      return 'activity' if msg.activity?
+      return 'template' if msg.template?
+      return (msg.content_attributes || {})['omni_kind'].presence || 'whisper' if msg.private?
+
+      'message'
+    end
+  end
+end
