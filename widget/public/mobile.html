@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <title>Fonex Omni Support Chat</title>
+    <style>
+      html, body, #mobile-root { margin: 0; padding: 0; width: 100%; height: 100%; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <div id="mobile-root"></div>
+    <script src="./fonex-omni-widget.iife.js"></script>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var token = params.get('token') || '';
+        var baseUrl = params.get('baseUrl') || window.location.origin;
+        var locale = params.get('locale') || undefined;
+        var identifier = params.get('identifier') || undefined;
+        var identifierHash = params.get('identifierHash') || undefined;
+        if (token && window.FonexOmniWidget) {
+          window.FonexOmniWidget.init({
+            websiteToken: token,
+            baseUrl: baseUrl,
+            locale: locale,
+            identifier: identifier,
+            identifierHash: identifierHash,
+            initialOpen: true,
+            inlineContainer: document.getElementById('mobile-root')
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
