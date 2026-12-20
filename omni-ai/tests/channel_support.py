@@ -1,0 +1,117 @@
+"""The channel runtime's test fixtures (Phase 7 S6), shared by the S7 tests: a fake omni-core
+internal API, workspace access, a TestClient with service and browser auth, and a scripted model.
+``tests/conftest.py`` registers the fixtures for every test module."""
+
+import json
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app import service_token
+from app.auth import AuthenticatedActor, get_current_actor
+from app.config import Settings, get_settings
+from app.core_client import OmniCoreClient, get_core_client
+from app.db import get_session
+from app.main import app
+from app.providers.fake import FakeChatProvider
+from app.runtime import channel
+from app.workspace import WorkspaceActor, get_access_client
+
+SECRET = "s6-service-secret-for-tests-0123456789"
+FLOWS_SECRET = "s7-omni-flows-secret-for-tests-0123456789"
+CORE = "http://core.test"
+
+
+class Core:
+    """omni-core's internal API as an httpx MockTransport: records every call."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+        self.answers: dict[str, Callable[[dict[str, Any]], httpx.Response]] = {}
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        claims = service_token.verify(token, SECRET, audience="omni-core", issuer="omni-ai")
+        body = json.loads(request.content or b"{}")
+        self.calls.append((request.url.path, body, claims))
+        key = request.url.path.rsplit("/", 1)[-1]
+        if key in self.answers:
+            return self.answers[key](body)
+        if key == "ai_messages":
+            return httpx.Response(201, json={"ok": True, "message": {"id": 1}})
+        if key == "handover":
+            return httpx.Response(
+                200,
+                json={
+                    "ok": True,
+                    "status": "handover",
+                    "routed": True,
+                    "workgroup": {"id": 3, "name": "Billing"},
+                },
+            )
+        if key == "send_carousel":
+            return httpx.Response(200, json={"ok": True, "delivered_as": "cards", "message_id": 5})
+        return httpx.Response(200, json={"ok": True, "label": "VIP", "added": True})
+
+    def paths(self) -> list[str]:
+        return [p for p, _, _ in self.calls]
+
+
+class Access:
+    def __init__(self, members: dict[int, str]) -> None:
+        self.members = members
+        self.timezones: dict[int, str] = {}  # the workspace time zone omni-core answers (UTC)
+
+    def resolve(self, actor: AuthenticatedActor, workspace_id: int) -> WorkspaceActor | None:
+        role = self.members.get(workspace_id)
+        if not role:
+            return None
+        zone = self.timezones.get(workspace_id, "UTC")
+        return WorkspaceActor(workspace_id, 42, role, actor.email, timezone=zone)
+
+
+@pytest.fixture()
+def core() -> Core:
+    return Core()
+
+
+@pytest.fixture()
+def access() -> Access:
+    return Access({1: "admin", 2: "admin"})
+
+
+@pytest.fixture()
+def client(db: Session, core: Core, access: Access) -> Iterator[TestClient]:
+    settings = Settings(
+        omni_service_token_secret=SECRET,
+        omni_flows_service_token_secret=FLOWS_SECRET,
+        omni_core_url=CORE,
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_session] = lambda: db
+    app.dependency_overrides[get_core_client] = lambda: OmniCoreClient(
+        settings, httpx.Client(transport=httpx.MockTransport(core.handler))
+    )
+    app.dependency_overrides[get_current_actor] = lambda: AuthenticatedActor(
+        "sub-1", "admin@demo.test", "admin"
+    )
+    app.dependency_overrides[get_access_client] = lambda: access
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def provider(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeChatProvider]:
+    """Scripts the workspace's model for the channel runs."""
+
+    def use(*steps: Any) -> FakeChatProvider:
+        fake = FakeChatProvider(list(steps))
+        monkeypatch.setattr(channel, "provider_for", lambda *_a, **_k: (fake, "fake"))
+        return fake
+
+    return use

@@ -1,0 +1,185 @@
+# frozen_string_literal: true
+
+Omni::Engine.routes.draw do
+  # Service-to-service API for omni-ai (Phase 7); never proxied to browsers.
+  namespace :internal, defaults: { format: :json } do
+    namespace :v1 do
+      get 'workspace-access', to: 'workspace_access#show'
+      get 'workspace-switches', to: 'workspace_switches#show'
+      post 'ai_tools/:key', to: 'ai_tools#create'
+      post 'ai_messages', to: 'ai_messages#create'
+      get 'ai_extraction/conversations', to: 'ai_extraction#conversations'
+      put 'conversation_insights/:conversation_id', to: 'ai_extraction#upsert_insight'
+    end
+  end
+
+  scope module: :api, defaults: { format: :json } do
+    namespace :v1 do
+      get 'health', to: 'health#show'
+      get 'me', to: 'me#show'
+      patch 'me/preferences', to: 'me#update_preferences'
+      post 'auth/logout', to: 'auth#logout'
+
+      resources :workspaces, only: %i[index] do
+        member do
+          patch :branding
+          patch :timezone, to: 'workspaces#update_timezone'
+          patch 'not-ready-thresholds', to: 'workspaces#update_not_ready_thresholds'
+          patch 'csat-goal', to: 'workspaces#update_csat_goal'
+        end
+      end
+
+      resources :audit_logs, path: 'audit-logs', only: %i[index]
+
+      resources :channels, only: %i[index show create update destroy] do
+        member do
+          post :rotate_hmac, path: 'rotate-hmac'
+          post :sync_templates, path: 'sync-templates'
+          get :comments
+          get :templates, to: 'inbox_messages#channel_templates'
+        end
+      end
+
+      resources :social_comments, path: 'social-comments', only: %i[destroy] do
+        member do
+          post :reply
+          post :reply_dm, path: 'reply-dm'
+          post :toggle_hide, path: 'toggle-hide'
+        end
+      end
+
+      get 'language-settings', to: 'language_settings#show'
+      patch 'language-settings', to: 'language_settings#update'
+
+      resources :workgroups, only: %i[index show create update destroy]
+      get 'workspace-members', to: 'workgroups#workspace_members'
+
+      get 'routing-rules', to: 'routing#rules_index'
+      post 'routing-rules', to: 'routing#rules_create'
+      patch 'routing-rules/:id', to: 'routing#rules_update'
+      delete 'routing-rules/:id', to: 'routing#rules_destroy'
+      get 'queue-entries', to: 'routing#queue_index'
+      post 'routing/dispatch', to: 'routing#dispatch_now'
+
+      get 'agent-state', to: 'agent_states#show_me'
+      patch 'agent-state', to: 'agent_states#update_me'
+      post 'agent-state/heartbeat', to: 'agent_states#heartbeat'
+      get 'agent-states', to: 'agent_states#index'
+      post 'agent-states/:user_id/set-offline', to: 'agent_states#set_offline'
+      get 'agent-state-logs', to: 'agent_states#logs'
+
+      scope 'monitor' do
+        get 'overview', to: 'monitor#overview'
+        get 'workgroups', to: 'monitor#workgroups'
+        get 'members', to: 'monitor#members'
+        get 'interactions', to: 'monitor#interactions'
+        post 'interactions/:id/resolve', to: 'monitor#resolve_interaction'
+        post 'interactions/:id/transfer', to: 'monitor#transfer_interaction'
+      end
+
+      get 'livechat-settings', to: 'livechat_settings#show'
+      patch 'livechat-settings', to: 'livechat_settings#update'
+      post 'livechat-settings/not-ready-reasons', to: 'livechat_settings#create_reason'
+      delete 'livechat-settings/not-ready-reasons/:id', to: 'livechat_settings#destroy_reason'
+      post 'livechat-settings/labels', to: 'livechat_settings#create_label'
+      delete 'livechat-settings/labels/:id', to: 'livechat_settings#destroy_label'
+
+      get 'webhooks/meta/comments', to: 'meta_webhooks#verify'
+      post 'webhooks/meta/comments', to: 'meta_webhooks#receive'
+
+      scope 'inbox' do
+        get 'conversations', to: 'inbox_conversations#index'
+        get 'conversations/:id', to: 'inbox_conversations#show'
+        post 'conversations/:id/join', to: 'inbox_conversations#join'
+        post 'conversations/:id/transfer', to: 'inbox_conversations#transfer'
+        post 'conversations/:id/snooze', to: 'inbox_conversations#snooze'
+        post 'conversations/:id/unsnooze', to: 'inbox_conversations#unsnooze'
+        post 'conversations/:id/resolve', to: 'inbox_conversations#resolve'
+        post 'conversations/:id/reopen', to: 'inbox_conversations#reopen'
+        put 'conversations/:id/labels', to: 'inbox_conversations#update_labels'
+        post 'conversations/:id/mark-read', to: 'inbox_conversations#mark_read'
+        get 'conversations/:id/export', to: 'inbox_conversation_meta#export'
+        get 'conversations/:id/troubleshoot', to: 'inbox_conversation_meta#troubleshoot'
+        get 'conversations/:id/flows-audit', to: 'inbox_conversation_meta#flows_audit'
+        get 'conversations/:id/sessions', to: 'inbox_conversation_meta#sessions'
+        get 'conversations/:id/attachments', to: 'inbox_conversation_meta#attachments'
+        patch 'conversations/:id/contact', to: 'inbox_conversation_meta#update_contact'
+        post 'conversations/:id/messages', to: 'inbox_messages#create'
+        post 'conversations/:id/templates', to: 'inbox_messages#send_template'
+        post 'outbound/email', to: 'inbox_messages#outbound_email'
+        post 'outbound/whatsapp-template', to: 'inbox_messages#outbound_template'
+      end
+
+      get 'tickets/options', to: 'tickets#options'
+      get 'tickets/export', to: 'tickets#export'
+      post 'tickets/uploads', to: 'tickets#upload'
+      get 'tickets/saved-filters', to: 'ticket_saved_filters#index'
+      post 'tickets/saved-filters', to: 'ticket_saved_filters#create'
+      patch 'tickets/saved-filters/:id', to: 'ticket_saved_filters#update'
+      delete 'tickets/saved-filters/:id', to: 'ticket_saved_filters#destroy'
+      resources :tickets, only: %i[index show create update destroy] do
+        member do
+          post :attachments, to: 'tickets#create_attachments'
+          delete 'attachments/:attachment_id', to: 'tickets#destroy_attachment'
+        end
+      end
+
+      get 'contacts/export', to: 'contacts#export'
+      post 'contacts/import', to: 'contacts#import'
+      get 'contacts/imports/:id', to: 'contacts#show_import'
+      resources :contacts, only: %i[index show create update destroy] do
+        member do
+          post :notes, to: 'contacts#create_note'
+          delete 'notes/:note_id', to: 'contacts#destroy_note'
+        end
+      end
+      resources :contact_tags, path: 'contact-tags', only: %i[index create update destroy]
+
+      get 'faqs/export', to: 'faqs#export'
+      post 'faqs/import', to: 'faqs#import'
+      resources :faqs, only: %i[index show create update destroy]
+
+      resources :custom_field_templates, path: 'custom-field-templates', only: %i[index show create update destroy]
+
+      resources :canned_responses, path: 'canned-responses', only: %i[index create update destroy]
+
+      scope 'reports' do
+        get 'catalog', to: 'reports#catalog'
+        get 'home-summary', to: 'reports#home_summary'
+        get 'live-performance', to: 'reports#live_performance'
+        get 'historical-performance', to: 'reports#historical_performance'
+        get 'csat', to: 'reports#csat'
+        get 'agents-adherence', to: 'reports#agents_adherence'
+        get 'text-search', to: 'reports#text_search'
+        get 'sales-insights', to: 'reports#sales_insights'
+        get 'conversations-labels', to: 'reports#conversations_labels'
+        get 'agents/activity', to: 'reports#agents_activity'
+        get 'agents/performance', to: 'reports#agents_performance'
+        get ':slug/export', to: 'reports#export'
+        post 'sales-api-key', to: 'reports#rotate_sales_api_key'
+
+        get 'shifts', to: 'report_shifts#index'
+        post 'shifts', to: 'report_shifts#create'
+        patch 'shifts/:id', to: 'report_shifts#update'
+        delete 'shifts/:id', to: 'report_shifts#destroy'
+        get 'shift-schedules', to: 'report_shifts#schedules'
+        post 'shift-schedules', to: 'report_shifts#create_schedule'
+        delete 'shift-schedules/:id', to: 'report_shifts#destroy_schedule'
+      end
+
+      post 'sales-orders', to: 'sales_orders#create'
+      patch 'conversation-insights/:conversation_id', to: 'conversation_insights#update'
+
+      get 'push-subscriptions/vapid-key', to: 'push_subscriptions#vapid_key'
+      post 'push-subscriptions', to: 'push_subscriptions#create'
+      delete 'push-subscriptions', to: 'push_subscriptions#destroy'
+
+      scope 'widget/:website_token' do
+        get 'config', to: 'widget#show_config'
+        post 'sessions', to: 'widget#create_session'
+        get 'messages', to: 'widget#messages'
+        post 'messages', to: 'widget#create_message'
+      end
+    end
+  end
+end
