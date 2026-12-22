@@ -1,0 +1,203 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "l",
+      "type": "interactive_list",
+      "name": "l",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "header": "H",
+       "body": "Choose",
+       "footer": "F",
+       "action_title": "Open",
+       "rows": [
+        {
+         "id": "a",
+         "title": "One",
+         "description": "first",
+         "payload": [
+          {
+           "id": "a-k",
+           "key": "k",
+           "value": "1"
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "title": "Two",
+         "description": "",
+         "payload": [
+          {
+           "id": "b-k",
+           "key": "k",
+           "value": "2"
+          }
+         ]
+        }
+       ],
+       "retry_count": 0,
+       "failure_messages": [
+        {
+         "id": "f0",
+         "text": "Please choose"
+        }
+       ],
+       "intents": []
+      }
+     },
+     {
+      "id": "t0",
+      "type": "text",
+      "name": "t0",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "chose a {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "t1",
+      "type": "text",
+      "name": "t1",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "chose b {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "bad",
+      "type": "text",
+      "name": "bad",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "gave up",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-l",
+      "source": "s",
+      "target": "l",
+      "source_port": "out"
+     },
+     {
+      "id": "l-option:a-t0",
+      "source": "l",
+      "target": "t0",
+      "source_port": "option:a"
+     },
+     {
+      "id": "l-option:b-t1",
+      "source": "l",
+      "target": "t1",
+      "source_port": "option:b"
+     },
+     {
+      "id": "l-failure-bad",
+      "source": "l",
+      "target": "bad",
+      "source_port": "failure"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ],
+   "type": "general"
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "say": "9"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   {
+    "kind": "list",
+    "header": "H",
+    "body": "Choose",
+    "footer": "F",
+    "action_title": "Open",
+    "rows": [
+     {
+      "title": "One",
+      "description": "first",
+      "payload": "o:l:a"
+     },
+     {
+      "title": "Two",
+      "description": "",
+      "payload": "o:l:b"
+     }
+    ]
+   },
+   "gave up"
+  ],
+  "trail": [
+   "s",
+   "l?",
+   "l<",
+   "l",
+   "bad"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}
