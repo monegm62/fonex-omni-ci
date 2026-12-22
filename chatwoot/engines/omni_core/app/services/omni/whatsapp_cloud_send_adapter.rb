@@ -1,0 +1,113 @@
+# frozen_string_literal: true
+
+module Omni
+  # Cloud API send adapter for WhatsApp campaigns. Kept behind a small adapter
+  # interface so the Marketing Messages API can be plugged in before 2027-10-13.
+  # Uses a 15 s timeout and never logs phones, variables, tokens, or payloads.
+  class WhatsappCloudSendAdapter
+    TIMEOUT_SECONDS = 15
+    def send_template(channel:, recipient:, campaign:, variables:)
+      post(channel, build_payload(recipient, campaign, variables).to_json)
+    end
+
+    private
+
+    # Whatever breaks once the request may have left (SSL, pipe, reset, parsing) is "unknown", never a retry.
+    def post(channel, body)
+      response = HTTParty.post(
+        "#{api_base_path}/#{MetaGraph.version}/#{channel.provider_config['phone_number_id']}/messages",
+        headers: {
+          'Authorization' => "Bearer #{channel.provider_config['api_key']}",
+          'Content-Type' => 'application/json'
+        },
+        body: body, timeout: TIMEOUT_SECONDS, open_timeout: TIMEOUT_SECONDS
+      )
+      Omni::MetaErrorClassifier.classify_http(http_status: response.code, body: response.parsed_response)
+    rescue StandardError => e
+      Rails.logger.warn("[Omni::WhatsappCloudSendAdapter] no answer error=#{e.class}")
+      Omni::MetaErrorClassifier.classify_http(http_status: nil, body: nil, timed_out: true)
+    end
+
+    def api_base_path
+      ENV.fetch('WHATSAPP_CLOUD_BASE_URL', 'https://graph.facebook.com')
+    end
+
+    def build_payload(recipient, campaign, variables)
+      target = if recipient.phone_e164.present?
+                 { to: recipient.phone_e164.delete_prefix('+') }
+               else
+                 { recipient: recipient.bsuid_hmac }
+               end
+      {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        **target,
+        type: 'template',
+        biz_opaque_callback_data: "omni-cr:#{recipient.id}",
+        template: {
+          name: campaign.template_name,
+          language: { policy: 'deterministic', code: campaign.template_language },
+          components: build_components(campaign, variables)
+        }
+      }
+    end
+
+    def build_components(campaign, variables)
+      components = []
+      header = build_header_component(campaign.static_params || {}, campaign.template_snapshot || {})
+      components << header if header
+      body = build_body_component(campaign, variables)
+      components << body if body
+      button = build_button_component(campaign.static_params || {})
+      components << button if button
+      components
+    end
+
+    def build_header_component(static_params, snapshot)
+      header_comp = Array(snapshot['components']).find { |c| c['type'].to_s.casecmp?('header') }
+      return nil unless header_comp
+
+      format = header_comp['format'].to_s.upcase
+      if format == 'TEXT' && static_params['header_text'].present?
+        { type: 'header', parameters: [{ type: 'text', text: static_params['header_text'].to_s }] }
+      elsif %w[IMAGE VIDEO DOCUMENT].include?(format)
+        media = build_media_param(format.downcase, static_params)
+        media ? { type: 'header', parameters: [media] } : nil
+      end
+    end
+
+    def build_media_param(media_type, static_params)
+      if static_params['header_media_id'].present?
+        { type: media_type, media_type => { id: static_params['header_media_id'].to_s } }
+      elsif static_params['header_media_url'].present?
+        { type: media_type, media_type => { link: static_params['header_media_url'].to_s } }
+      end
+    end
+
+    def build_body_component(campaign, variables)
+      values = Array(variables).map(&:to_s)
+      return nil if values.empty?
+
+      tpl_meta = Omni::WhatsappTemplateSerializer.call(campaign.template_snapshot || {})
+      names = tpl_meta[:body_variables]
+      params = if campaign.parameter_format == 'named'
+                 names.each_with_index.filter_map do |var_name, idx|
+                   val = values[idx]
+                   { type: 'text', parameter_name: var_name, text: val } if val.present?
+                 end
+               else
+                 values.first(names.empty? ? values.size : names.size).map { |val| { type: 'text', text: val } }
+               end
+      params.empty? ? nil : { type: 'body', parameters: params }
+    end
+
+    def build_button_component(static_params)
+      return nil if static_params['button_url_param'].blank?
+
+      {
+        type: 'button', sub_type: 'url', index: static_params['button_index'].to_i,
+        parameters: [{ type: 'text', text: static_params['button_url_param'].to_s }]
+      }
+    end
+  end
+end

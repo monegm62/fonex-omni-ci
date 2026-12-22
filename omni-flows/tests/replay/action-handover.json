@@ -1,0 +1,97 @@
+{
+ "code": [
+  "handover"
+ ],
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "a",
+      "type": "action",
+      "name": "a",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "code": "x",
+       "atomic": true
+      }
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "name": "t",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "{{params.total}}",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-a",
+      "source": "s",
+      "target": "a",
+      "source_port": "out"
+     },
+     {
+      "id": "a-out-t",
+      "source": "a",
+      "target": "t",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  }
+ ],
+ "expect": {
+  "outbound": [],
+  "trail": [
+   "s",
+   "a"
+  ],
+  "statuses": [
+   "handed_over"
+  ],
+  "actions": [
+   "handover"
+  ]
+ }
+}
