@@ -1,0 +1,87 @@
+{
+ "random": [
+  0.9
+ ],
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "r",
+      "type": "random_text",
+      "name": "r",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "variations": [
+        {
+         "id": "r1",
+         "text": "A",
+         "delay": 0
+        },
+        {
+         "id": "r2",
+         "text": "B",
+         "delay": 0
+        },
+        {
+         "id": "r3",
+         "text": "C",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-r",
+      "source": "s",
+      "target": "r",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "C"
+  ],
+  "trail": [
+   "s",
+   "r"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}
