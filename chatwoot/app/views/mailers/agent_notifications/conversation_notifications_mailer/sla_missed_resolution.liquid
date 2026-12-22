@@ -1,0 +1,10 @@
+<p>Hi {{ user.available_name | escape }},</p>
+
+<p>
+  Conversation #{{conversation.display_id}} in {{ inbox.name | escape }} 
+  has missed the SLA for resolution time under policy {{ sla_policy.name | escape }}.
+</p>
+
+<p>
+<a href="{{action_url}}">Please address immediately.</a>
+</p>
