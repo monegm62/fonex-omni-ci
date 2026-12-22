@@ -1,0 +1,3 @@
+
+# Runs on Linux servers: a Windows checkout must not turn these into CRLF.
+deploy/** text eol=lf
