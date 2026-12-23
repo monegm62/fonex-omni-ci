@@ -1,0 +1,86 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "ask",
+      "type": "user_input",
+      "name": "ask",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "question": "Phone?",
+       "parameter": "phone",
+       "regex": "^\\d{11}$",
+       "error_message": "Digits only",
+       "retry_count": 1
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-ask",
+      "source": "s",
+      "target": "ask",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "say": "a"
+  },
+  {
+   "say": "b"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "Phone?",
+   "Digits only"
+  ],
+  "trail": [
+   "s",
+   "ask?",
+   "ask<",
+   "ask?",
+   "ask<",
+   "ask!"
+  ],
+  "statuses": [
+   "failed"
+  ],
+  "errorTypes": [
+   "STEP_EXECUTION_ERROR"
+  ]
+ }
+}
