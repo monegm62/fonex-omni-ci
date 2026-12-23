@@ -1,0 +1,119 @@
+{
+ "sandbox": "local",
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "c",
+      "type": "condition",
+      "name": "c",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "mode": "code",
+       "code": "return $.context.lastMessage === 'hi';"
+      }
+     },
+     {
+      "id": "y",
+      "type": "text",
+      "name": "y",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "yr",
+         "text": "yes",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "n",
+      "type": "text",
+      "name": "n",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "nr",
+         "text": "no",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-c",
+      "source": "s",
+      "target": "c",
+      "source_port": "out"
+     },
+     {
+      "id": "c-true-y",
+      "source": "c",
+      "target": "y",
+      "source_port": "true"
+     },
+     {
+      "id": "c-false-n",
+      "source": "c",
+      "target": "n",
+      "source_port": "false"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "yes"
+  ],
+  "trail": [
+   "s",
+   "c",
+   "y"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}

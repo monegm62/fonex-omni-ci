@@ -1,0 +1,25 @@
+# Fonex Omni knowledge graph: our code + our docs only.
+# Upstream Chatwoot is excluded except our engine.
+chatwoot/*
+!chatwoot/engines/
+chatwoot/engines/*
+!chatwoot/engines/omni_core/
+# Images (reference screenshots, compare shots) - not useful in the graph
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+docs/reference-screens/
+# Generated / vendored
+node_modules/
+dist/
+coverage/
+*.lock
+pnpm-lock.yaml
+package-lock.json
+graphify-out/
+.archify/
+# Published maps themselves
+docs/maps/
