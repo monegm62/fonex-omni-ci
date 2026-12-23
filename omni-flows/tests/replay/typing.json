@@ -1,0 +1,90 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "on",
+      "type": "start_typing",
+      "name": "on",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "off",
+      "type": "end_typing",
+      "name": "off",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-on",
+      "source": "s",
+      "target": "on",
+      "source_port": "out"
+     },
+     {
+      "id": "on-out-off",
+      "source": "on",
+      "target": "off",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   {
+    "kind": "typing",
+    "on": true
+   },
+   {
+    "kind": "typing",
+    "on": false
+   }
+  ],
+  "trail": [
+   "s",
+   "on",
+   "off"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}
