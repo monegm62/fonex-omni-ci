@@ -1,0 +1,201 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "q",
+      "type": "quick_replies",
+      "name": "q",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "message": "Pick",
+       "buttons": [
+        {
+         "id": "a",
+         "title": "Billing",
+         "description": "",
+         "payload": [
+          {
+           "id": "a-k",
+           "key": "k",
+           "value": "1"
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "title": "الدعم الفني",
+         "description": "",
+         "payload": [
+          {
+           "id": "b-k",
+           "key": "k",
+           "value": "2"
+          }
+         ]
+        }
+       ],
+       "retry_count": 1,
+       "failure_messages": [
+        {
+         "id": "f0",
+         "text": "Try again"
+        }
+       ],
+       "intents": [
+        {
+         "id": "i0",
+         "text": "talk to sales"
+        }
+       ]
+      }
+     },
+     {
+      "id": "t0",
+      "type": "text",
+      "name": "t0",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "chose a {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "t1",
+      "type": "text",
+      "name": "t1",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "chose b {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "bad",
+      "type": "text",
+      "name": "bad",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "gave up",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-q",
+      "source": "s",
+      "target": "q",
+      "source_port": "out"
+     },
+     {
+      "id": "q-option:a-t0",
+      "source": "q",
+      "target": "t0",
+      "source_port": "option:a"
+     },
+     {
+      "id": "q-option:b-t1",
+      "source": "q",
+      "target": "t1",
+      "source_port": "option:b"
+     },
+     {
+      "id": "q-failure-bad",
+      "source": "q",
+      "target": "bad",
+      "source_port": "failure"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "say": "1"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   {
+    "kind": "quick_replies",
+    "text": "Pick",
+    "buttons": [
+     {
+      "title": "Billing",
+      "description": "",
+      "payload": "o:q:a"
+     },
+     {
+      "title": "الدعم الفني",
+      "description": "",
+      "payload": "o:q:b"
+     }
+    ]
+   },
+   "chose a 1"
+  ],
+  "trail": [
+   "s",
+   "q?",
+   "q<",
+   "q",
+   "t0"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}
