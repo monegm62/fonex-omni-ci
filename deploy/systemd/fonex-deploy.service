@@ -1,0 +1,12 @@
+[Unit]
+Description=Fonex Omni: deploy the newest commit with green CI
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Set to the account that owns ~/fonex-omni-deploy and may use docker. No sudo is needed.
+User=DEPLOY_USER
+ExecStart=/home/DEPLOY_USER/fonex-omni-deploy/fonex-deploy.sh run
+TimeoutStartSec=2h
+Nice=10
