@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+module Omni
+  module Internal
+    module V1
+      # Service-to-service API for omni-ai (Phase 7). Never proxied to
+      # browsers; every call needs a valid Omni::ServiceToken from omni-ai.
+      # The token's account_id is the only workspace the call may touch.
+      class BaseController < ActionController::API
+        before_action :authenticate_service!
+
+        rescue_from ActiveRecord::RecordNotFound do
+          render json: { error: 'not_found' }, status: :not_found
+        end
+
+        private
+
+        attr_reader :service_account_id
+
+        def allowed_issuers
+          %w[omni-ai]
+        end
+
+        def authenticate_service!
+          token = request.headers['Authorization'].to_s.delete_prefix('Bearer ').strip
+          issuer = Omni::ServiceToken.claimed_issuer(token)
+          raise Omni::ServiceToken::Error, 'Service issuer not permitted on this endpoint' unless allowed_issuers.include?(issuer)
+
+          claims = Omni::ServiceToken.verify(token, issuer: issuer)
+          @service_account_id = claims['account_id']
+        rescue Omni::ServiceToken::Error => e
+          render json: { error: 'unauthorized', message: e.message }, status: :unauthorized
+        end
+      end
+    end
+  end
+end

@@ -1,0 +1,82 @@
+"""Shared fixtures: an in-memory SQLite database with an attached ``omni_ai`` schema.
+
+With ``OMNI_AI_TEST_ENGINE_URL`` set, every test runs on that PostgreSQL database instead (its
+``omni_ai`` schema is dropped first). CI runs the suite both ways: SQLite accepts queries that
+PostgreSQL, the only database in production, rejects.
+"""
+
+import base64
+import os
+from collections.abc import Iterator
+
+import pytest
+from channel_support import access, client, core, provider  # noqa: F401  (shared fixtures)
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import models  # noqa: F401  (registers the tables on Base.metadata)
+from app.db import Base
+
+# Production settings need omni-flows' own service secret (S7 review): a random one per run.
+os.environ.setdefault("OMNI_FLOWS_SERVICE_TOKEN_SECRET", base64.b64encode(os.urandom(33)).decode())
+
+# Production settings need a context-token key (S5 owner decision A). A fresh one per test
+# session, never a fixed key in the repository.
+os.environ.setdefault(
+    "OMNI_AI_CONTEXT_KEY",
+    base64.b64encode(
+        Ed25519PrivateKey.generate().private_bytes(
+            serialization.Encoding.Raw,
+            serialization.PrivateFormat.Raw,
+            serialization.NoEncryption(),
+        )
+    ).decode(),
+)
+
+
+POSTGRES_URL = os.environ.get("OMNI_AI_TEST_ENGINE_URL")
+
+
+@pytest.fixture(scope="session")
+def postgres() -> Iterator[Engine]:
+    eng = create_engine(POSTGRES_URL or "")
+    with eng.begin() as conn:
+        conn.execute(text("DROP SCHEMA IF EXISTS omni_ai CASCADE"))
+        conn.execute(text("CREATE SCHEMA omni_ai"))
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    Base.metadata.create_all(eng)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture()
+def engine(request: pytest.FixtureRequest) -> Iterator[Engine]:
+    if POSTGRES_URL:
+        eng = request.getfixturevalue("postgres")
+        tables = ", ".join(str(table) for table in Base.metadata.sorted_tables)
+        with eng.begin() as conn:
+            conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        yield eng
+        return
+    eng = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+
+    @event.listens_for(eng, "connect")
+    def _attach(dbapi_conn, _record):  # type: ignore[no-untyped-def]
+        dbapi_conn.execute("ATTACH DATABASE ':memory:' AS omni_ai")
+
+    Base.metadata.create_all(eng)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture()
+def db(engine: Engine) -> Iterator[Session]:
+    session = sessionmaker(bind=engine, expire_on_commit=False)()
+    yield session
+    session.close()
