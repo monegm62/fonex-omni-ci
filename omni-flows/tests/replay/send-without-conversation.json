@@ -1,0 +1,79 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "name": "t",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "x",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-t",
+      "source": "s",
+      "target": "t",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "SYSTEM_EVENT",
+     "value": "conversation_created"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "event": {
+    "event": "conversation_created"
+   }
+  }
+ ],
+ "expect": {
+  "outbound": [],
+  "trail": [
+   "s",
+   "t",
+   "t!"
+  ],
+  "statuses": [
+   "failed"
+  ],
+  "errorTypes": [
+   "STEP_EXECUTION_ERROR"
+  ]
+ }
+}
