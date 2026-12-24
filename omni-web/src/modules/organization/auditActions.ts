@@ -1,0 +1,220 @@
+/**
+ * Canonical catalogue of omni-core + Flow Studio audit log actions for plain-word
+ * localization and the server-synced missing-translation test (Phase 11 B4 + F12).
+ */
+export const KNOWN_AUDIT_ACTIONS = [
+  'agent.set_offline',
+  'ai_message.created',
+  'ai_message.note_created',
+  'audit_log.exported',
+  'auth.logout',
+  'campaign.audience_uploaded',
+  'campaign.auto_paused',
+  'campaign.auto_resumed',
+  'campaign.cancelled',
+  'campaign.created',
+  'campaign.opt_out_updated',
+  'campaign.recipient_erased',
+  'campaign.restriction_confirmed_lifted',
+  'campaign.resumed',
+  'campaign.retention_purged',
+  'campaign.started',
+  'campaign.user_preference_updated',
+  'canned_response.created',
+  'canned_response.deleted',
+  'canned_response.updated',
+  'channel.created',
+  'channel.deleted',
+  'channel.health_disconnected',
+  'channel.health_silent',
+  'channel.hmac_rotated',
+  'channel.templates_sync_requested',
+  'channel.updated',
+  'channel.webhook_subscribed',
+  'contact.created',
+  'contact.deleted',
+  'contact.exported',
+  'contact.import_started',
+  'contact.note_created',
+  'contact.note_deleted',
+  'contact.updated',
+  'contact_tag.created',
+  'contact_tag.deleted',
+  'contact_tag.updated',
+  'conversation_insight.corrected',
+  'custom_field_template.created',
+  'custom_field_template.deleted',
+  'custom_field_template.updated',
+  'faq.created',
+  'faq.deleted',
+  'faq.imported',
+  'faq.updated',
+  'flows.api_key.created',
+  'flows.api_key.deleted',
+  'flows.category.created',
+  'flows.category.deleted',
+  'flows.category.exported',
+  'flows.category.updated',
+  'flows.flow.activated',
+  'flows.flow.created',
+  'flows.flow.deactivated',
+  'flows.flow.deleted',
+  'flows.flow.draft_saved',
+  'flows.flow.exported',
+  'flows.flow.imported',
+  'flows.flow.published',
+  'flows.flow.triggers_updated',
+  'flows.flow.updated',
+  'flows.flow.version_restored',
+  'flows.function.created',
+  'flows.function.deleted',
+  'flows.function.tested',
+  'flows.function.updated',
+  'flows.settings.updated',
+  'flows.table_row.created',
+  'flows.table_row.deleted',
+  'flows.table_row.updated',
+  'inbox.chat_exported',
+  'inbox.contact_updated',
+  'inbox.conversation_joined',
+  'inbox.conversation_snoozed',
+  'inbox.conversation_transferred',
+  'inbox.outbound_email_started',
+  'inbox.outbound_template_started',
+  'livechat.label_created',
+  'livechat.label_deleted',
+  'livechat.not_ready_reason_created',
+  'livechat.not_ready_reason_deleted',
+  'member.capacity_updated',
+  'member.invited',
+  'member.removed',
+  'member.role_changed',
+  'meta.page_policy_enforcement',
+  'profile.preferences_updated',
+  'report.shift_created',
+  'report.shift_deleted',
+  'report.shift_schedule_created',
+  'report.shift_schedule_deleted',
+  'report.shift_updated',
+  'report.text_search',
+  'sales_order.upserted',
+  'social_comment.deleted',
+  'social_comment.visibility_changed',
+  'ticket.created',
+  'ticket.deleted',
+  'ticket.exported',
+  'ticket.updated',
+  'ticket_saved_filter.created',
+  'ticket_saved_filter.deleted',
+  'ticket_saved_filter.updated',
+  'whatsapp.account_in_review',
+  'whatsapp.account_restricted',
+  'whatsapp.csat_template_recategorized_alert',
+  'whatsapp.policy_violation',
+  'whatsapp.token_invalid',
+  'workgroup.created',
+  'workgroup.deleted',
+  'workgroup.hours_updated',
+  'workgroup.updated',
+  'workspace.ai_switches_updated',
+  'workspace.branding_updated',
+  'workspace.business_info_updated',
+  'workspace.business_logo_updated',
+  'workspace.capacity_settings_updated',
+  'workspace.csat_goal_updated',
+  'workspace.language_settings_updated',
+  'workspace.livechat_settings_updated',
+  'workspace.not_ready_thresholds_updated',
+  'workspace.sales_api_key_rotated',
+  'workspace.timezone_updated',
+] as const;
+
+/** Readable fallback when an action key has no translation yet (never shows raw dots/underscores). */
+export function humanizeAuditAction(action: string): string {
+  const cleaned = action.replace(/[._-]+/g, ' ').trim();
+  if (!cleaned) return action;
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+/** F11: maps technical class/target names to plain-word i18n keys. */
+export const TARGET_TYPE_KEYS: Record<string, string> = {
+  'Omni::WorkspaceMembership': 'user',
+  'Omni::WorkspaceSetting': 'workspace',
+  'Omni::LivechatSetting': 'livechatSettings',
+  'Omni::ChannelConfig': 'channel',
+  'Omni::Workgroup': 'workgroup',
+  'Omni::Campaign': 'campaign',
+  'Omni::Ticket': 'ticket',
+  'Omni::AuditLog': 'auditLog',
+  'Omni::Shift': 'shift',
+  'Omni::ShiftSchedule': 'shiftSchedule',
+  'Omni::CustomFieldTemplate': 'customField',
+  'Omni::Faq': 'faq',
+  'Omni::CannedResponse': 'quickReply',
+  Contact: 'contact',
+  Conversation: 'conversation',
+  User: 'user',
+  'flows.flow': 'flow',
+  'flows.category': 'flowCategory',
+  'flows.function': 'flowFunction',
+  'flows.table_row': 'flowTableRow',
+  'flows.api_key': 'flowApiKey',
+  'flows.settings': 'flowSettings',
+};
+
+export function extractTargetName(metadata: Record<string, unknown> | undefined): string | null {
+  if (!metadata) return null;
+  for (const key of ['name', 'channel', 'title', 'email', 'template_name', 'tag']) {
+    const val = metadata[key];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+  }
+  return null;
+}
+
+export function formatMetadataEntries(
+  metadata: Record<string, unknown> | undefined,
+  t?: (key: string, opts?: Record<string, unknown>) => string
+): Array<{ label: string; value: string }> {
+  if (!metadata) return [];
+  const translateKey = (k: string): string => {
+    if (t) {
+      const i18nKey = `auditLog.metadataKeys.${k}`;
+      const res = t(i18nKey, { defaultValue: '' });
+      if (res && res !== i18nKey) return res;
+    }
+    return humanizeAuditAction(k);
+  };
+  const translateScalar = (val: unknown): string => {
+    if (val === null || val === undefined) return '—';
+    if (typeof val === 'boolean') {
+      if (t) return t(val ? 'auditLog.metadataValues.yes' : 'auditLog.metadataValues.no');
+      return val ? 'Yes' : 'No';
+    }
+    if (typeof val === 'string' && t) {
+      const i18nKey = `auditLog.metadataValues.${val}`;
+      const res = t(i18nKey, { defaultValue: '' });
+      if (res && res !== i18nKey) return res;
+    }
+    return String(val);
+  };
+
+  return Object.entries(metadata).map(([key, val]) => {
+    const label = translateKey(key);
+    let value: string;
+    if (val === null || val === undefined || typeof val === 'boolean') {
+      value = translateScalar(val);
+    } else if (Array.isArray(val)) {
+      value =
+        val
+          .map((item) => (typeof item === 'object' ? JSON.stringify(item) : translateScalar(item)))
+          .join(', ') || '—';
+    } else if (typeof val === 'object') {
+      value = Object.entries(val as Record<string, unknown>)
+        .map(([k, v]) => `${translateKey(k)}: ${translateScalar(v)}`)
+        .join(', ');
+    } else {
+      value = translateScalar(val);
+    }
+    return { label, value };
+  });
+}
