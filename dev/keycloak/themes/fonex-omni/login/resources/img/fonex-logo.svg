@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 146 44" fill="none">
+  <path d="M10 12a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H20l-8 7v-7.4a4 4 0 0 1-2-3.6z" fill="#FFFFFF"/>
+  <path d="M18 19h10" stroke="#FFC531" stroke-width="2.4"/>
+  <circle cx="18" cy="19" r="3" fill="#1B2559"/>
+  <circle cx="28" cy="19" r="3" fill="#FFC531"/>
+  <text x="46" y="29" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">fonex</text>
+  <circle cx="114" cy="27" r="3" fill="#FFC531"/>
+</svg>

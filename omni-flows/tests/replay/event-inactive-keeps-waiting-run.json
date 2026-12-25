@@ -1,0 +1,167 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "q",
+      "type": "user_input",
+      "name": "q",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "question": "Order number?",
+       "parameter": "order",
+       "regex": "",
+       "error_message": "",
+       "retry_count": 0
+      }
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "name": "t",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r",
+         "text": "Order {{params.order}}",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-q",
+      "source": "s",
+      "target": "q",
+      "source_port": "out"
+     },
+     {
+      "id": "q-out-t",
+      "source": "q",
+      "target": "t",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "graph": {
+    "steps": [
+     {
+      "id": "s2",
+      "type": "start",
+      "name": "s2",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "n",
+      "type": "text",
+      "name": "n",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r",
+         "text": "We are still here",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s2-out-n",
+      "source": "s2",
+      "target": "n",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "SYSTEM_EVENT",
+     "value": "conversation_inactive"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "event": {
+    "event": "conversation_inactive",
+    "conversationId": 100
+   }
+  },
+  {
+   "say": "55"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "Order number?",
+   "We are still here",
+   "Order 55"
+  ],
+  "trail": [
+   "s",
+   "q?",
+   "s2",
+   "n",
+   "q<",
+   "q",
+   "t"
+  ],
+  "statuses": [
+   "completed",
+   "completed"
+  ]
+ }
+}
