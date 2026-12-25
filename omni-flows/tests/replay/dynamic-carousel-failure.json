@@ -1,0 +1,234 @@
+{
+ "tables": {
+  "1": {
+   "offers": [
+    {
+     "data": {
+      "name": "Gold",
+      "code": "g"
+     }
+    },
+    {
+     "data": {
+      "name": "Off",
+      "code": "o"
+     },
+     "active": false
+    },
+    {
+     "data": {
+      "name": "Old",
+      "code": "x"
+     },
+     "ends_at": "2026-01-01T00:00:00Z"
+    },
+    {
+     "data": {
+      "name": "Silver",
+      "code": "s"
+     }
+    }
+   ]
+  }
+ },
+ "language": "fr",
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "d",
+      "type": "dynamic_carousel",
+      "name": "d",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "title": "{{item.name}}",
+       "subtitle": "{{translate.sub}}",
+       "media_url": "",
+       "path": "config.offers",
+       "buttons": [
+        {
+         "id": "a",
+         "title": "Take",
+         "description": "",
+         "payload": [
+          {
+           "id": "a-pick",
+           "key": "pick",
+           "value": "{{item.name}}"
+          }
+         ],
+         "kind": "flow",
+         "url": ""
+        }
+       ],
+       "item_intent": "",
+       "item_service": "",
+       "item_keys": [
+        {
+         "id": "k1",
+         "key": "k",
+         "value": "{{item.code}}"
+        }
+       ],
+       "retry_count": 0,
+       "failure_messages": [
+        {
+         "id": "f0",
+         "text": "Please choose"
+        }
+       ],
+       "intents": []
+      }
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "name": "t",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "{{params.pick}} {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "bad",
+      "type": "text",
+      "name": "bad",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "nothing",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-d",
+      "source": "s",
+      "target": "d",
+      "source_port": "out"
+     },
+     {
+      "id": "d-out-t",
+      "source": "d",
+      "target": "t",
+      "source_port": "out"
+     },
+     {
+      "id": "d-failure-bad",
+      "source": "d",
+      "target": "bad",
+      "source_port": "failure"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ],
+   "configuration_schema": [
+    {
+     "key": "offers",
+     "type": "table"
+    }
+   ],
+   "translations": {
+    "en": {
+     "sub": "offer"
+    },
+    "ar": {
+     "sub": "عرض"
+    }
+   }
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "say": "zz"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   {
+    "kind": "cards",
+    "cards": [
+     {
+      "title": "Gold",
+      "subtitle": "offer",
+      "media_url": "",
+      "buttons": [
+       {
+        "title": "Take",
+        "description": "",
+        "payload": "o:d:0:a"
+       }
+      ]
+     },
+     {
+      "title": "Silver",
+      "subtitle": "offer",
+      "media_url": "",
+      "buttons": [
+       {
+        "title": "Take",
+        "description": "",
+        "payload": "o:d:1:a"
+       }
+      ]
+     }
+    ]
+   },
+   "nothing"
+  ],
+  "trail": [
+   "s",
+   "d?",
+   "d<",
+   "d",
+   "bad"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}

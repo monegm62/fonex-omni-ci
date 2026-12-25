@@ -1,0 +1,152 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "v",
+      "type": "set_variable",
+      "name": "v",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "variable": "age",
+       "value": "{{context.lastMessage}}"
+      }
+     },
+     {
+      "id": "c",
+      "type": "condition",
+      "name": "c",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "mode": "rows",
+       "rows": [
+        {
+         "id": "c0",
+         "property": "params.age",
+         "operator": ">=",
+         "value": "18"
+        },
+        {
+         "id": "c1",
+         "property": "{{params.age}}",
+         "operator": "|",
+         "value": "vip|staff"
+        }
+       ],
+       "code": ""
+      }
+     },
+     {
+      "id": "yes",
+      "type": "text",
+      "name": "yes",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "yes",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "no",
+      "type": "text",
+      "name": "no",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "no",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-v",
+      "source": "s",
+      "target": "v",
+      "source_port": "out"
+     },
+     {
+      "id": "v-out-c",
+      "source": "v",
+      "target": "c",
+      "source_port": "out"
+     },
+     {
+      "id": "c-true-yes",
+      "source": "c",
+      "target": "yes",
+      "source_port": "true"
+     },
+     {
+      "id": "c-false-no",
+      "source": "c",
+      "target": "no",
+      "source_port": "false"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "21"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "yes"
+  ],
+  "trail": [
+   "s",
+   "v",
+   "c",
+   "yes"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}

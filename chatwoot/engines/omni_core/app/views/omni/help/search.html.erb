@@ -1,0 +1,2 @@
+<%= render 'omni/help/search_form' %>
+<% if @results.empty? %><p><%= @texts[:empty] %></p><% else %><%= render 'omni/help/links', articles: @results %><% end %>

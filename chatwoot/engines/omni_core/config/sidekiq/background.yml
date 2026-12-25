@@ -1,0 +1,27 @@
+# Worker 3 of 3: campaigns, sweeps, clean-up. The numbers are shares, so a long campaign stops nothing.
+---
+:concurrency: <%= ENV.fetch('SIDEKIQ_CONCURRENCY', 10) %>
+:timeout: 25
+:max_retries: 3
+:queues:
+  - [monitors_live, 8]
+  - [scheduled_jobs, 4]
+  - [campaigns, 4]
+  - [low, 4]
+  - [store_events, 4]
+  - [deferred, 2]
+  - [purgable, 1]
+  - [housekeeping, 1]
+  - [async_database_migration, 1]
+  - [bulk_reindex_low, 1]
+  - [monitors_backfill, 1]
+  - [active_storage_analysis, 1]
+  - [active_storage_purge, 1]
+  - [action_mailbox_incineration, 1]
+
+# Outgoing webhooks wait for other people's servers, so they have threads of their own.
+:capsules:
+  omni_webhooks:
+    :concurrency: <%= ENV.fetch('OMNI_WEBHOOK_WORKERS', 4) %>
+    :queues:
+      - omni_webhooks
