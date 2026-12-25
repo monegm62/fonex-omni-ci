@@ -1,0 +1,63 @@
+# Server override for dev/docker-compose.yml, used only by deploy/fonex-deploy.sh.
+# Application services only: images are tagged per commit (TAG) and published by nginx.
+# Postgres, Redis, Keycloak and nginx come from the server's own site file and are never recreated here.
+# A new service in dev/docker-compose.yml needs an entry here too (image + restart).
+x-app: &app
+  restart: unless-stopped
+  ports: !reset []
+
+services:
+  omni-core:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-core:${TAG}
+    environment:
+      FRONTEND_URL: ${PUBLIC_URL}
+      META_WEBHOOK_BASE_URL: ${META_WEBHOOK_BASE_URL:-}
+      OMNI_INSTALLED_SERVICES: ${OMNI_INSTALLED_SERVICES:-omni-ai,omni-flows,omni-voice}
+      OMNI_DEFAULT_TIMEZONE: ${OMNI_DEFAULT_TIMEZONE:-Africa/Cairo}
+      RAILS_EAGER_LOAD: "1"
+      LOG_LEVEL: info
+  omni-worker:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-core:${TAG}
+    environment:
+      FRONTEND_URL: ${PUBLIC_URL}
+      META_WEBHOOK_BASE_URL: ${META_WEBHOOK_BASE_URL:-}
+      OMNI_INSTALLED_SERVICES: ${OMNI_INSTALLED_SERVICES:-omni-ai,omni-flows,omni-voice}
+      OMNI_DEFAULT_TIMEZONE: ${OMNI_DEFAULT_TIMEZONE:-Africa/Cairo}
+      RAILS_EAGER_LOAD: "1"
+      LOG_LEVEL: info
+  omni-ai:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-ai:${TAG}
+    environment:
+      APP_ENV: development
+      # A server keeps the address checks and the custom-tool sandbox on.
+      OMNI_AI_DEV_UNSAFE: "false"
+  omni-ai-worker:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-ai:${TAG}
+    environment:
+      APP_ENV: development
+      # A server keeps the address checks and the custom-tool sandbox on.
+      OMNI_AI_DEV_UNSAFE: "false"
+  omni-ai-voice-worker:
+    <<: *app
+    mem_limit: ${OMNI_VOICE_MEM_LIMIT:-3g}
+    image: ${IMAGE_PREFIX}/omni-ai:${TAG}
+    environment:
+      APP_ENV: development
+      # A server keeps the address checks and the custom-tool sandbox on.
+      OMNI_AI_DEV_UNSAFE: "false"
+  omni-flows:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-flows:${TAG}
+  omni-voice:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-voice:${TAG}
+  omni-web:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-web:${TAG}
+  widget:
+    <<: *app
+    image: ${IMAGE_PREFIX}/widget:${TAG}
