@@ -1,0 +1,5 @@
+<form method="get" action="<%= @center.path %>/search" role="search">
+  <input type="hidden" name="lang" value="<%= @language %>">
+  <input type="search" name="q" value="<%= @query %>" maxlength="100" aria-label="<%= @texts[:search] %>" placeholder="<%= @texts[:search] %>">
+  <button type="submit"><%= @texts[:go] %></button>
+</form>

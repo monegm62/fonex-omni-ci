@@ -1,0 +1,123 @@
+# Server override for dev/docker-compose.yml, used only by deploy/fonex-deploy.sh.
+# Application services only: images are tagged per commit (TAG) and published by nginx.
+# Postgres, Redis, Keycloak and nginx come from the server's own site file and are never recreated here.
+# A new service in dev/docker-compose.yml needs an entry here too (image + restart).
+x-app: &app
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 50m, max-file: "5" } }
+  ports: !reset []
+
+services:
+  omni-core:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-core:${TAG}
+    environment:
+      # OMNI_RAILS_ENV=development in .env goes back to the old mode (see README).
+      RAILS_ENV: ${OMNI_RAILS_ENV:-production}
+      FORCE_SSL: "false" # services call omni-core over plain http inside the network; nginx sends HSTS
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE must be set in the server .env}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:?OMNI_SECRETS_KEY must be set in the server .env}
+      OMNI_SERVICE_TOKEN_SECRET: ${OMNI_SERVICE_TOKEN_SECRET:?OMNI_SERVICE_TOKEN_SECRET must be set in the server .env}
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:?OMNI_FLOWS_SERVICE_TOKEN_SECRET must be set in the server .env}
+      OMNI_OIDC_ISSUER: ${OMNI_OIDC_ISSUER:?OMNI_OIDC_ISSUER must be set in the server .env (the public https address of the realm)}
+      POSTGRES_USERNAME: ${OMNI_CORE_DB_USER:-${POSTGRES_USER:-fonex}}
+      POSTGRES_PASSWORD: ${OMNI_CORE_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in the server .env}}
+      FRONTEND_URL: ${PUBLIC_URL}
+      # Blank, never the dev secret: inviting then says what is missing.
+      OMNI_KEYCLOAK_ADMIN_CLIENT_SECRET: ${OMNI_KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      META_WEBHOOK_BASE_URL: ${META_WEBHOOK_BASE_URL:-}
+      OMNI_INSTALLED_SERVICES: ${OMNI_INSTALLED_SERVICES:-omni-ai,omni-flows,omni-voice}
+      OMNI_DEFAULT_TIMEZONE: ${OMNI_DEFAULT_TIMEZONE:-Africa/Cairo}
+      OMNI_MAIL_ALLOWED_INTERNAL_HOSTS: ${OMNI_MAIL_ALLOWED_INTERNAL_HOSTS:-}
+      RAILS_EAGER_LOAD: "1"
+      LOG_LEVEL: info
+      # One process uses one core. Each one opens 5 database connections.
+      WEB_CONCURRENCY: ${OMNI_WEB_WORKERS:-2}
+  # Three workers from one image: messages, AI, background. OMNI_*_WORKERS adds processes; one process uses one core.
+  omni-worker:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-core:${TAG}
+    command: ["bundle", "exec", "sidekiq", "-C", "engines/omni_core/config/sidekiq/messages.yml"]
+    scale: ${OMNI_MESSAGE_WORKERS:-1}
+    environment: &worker_env
+      # OMNI_RAILS_ENV=development in .env goes back to the old mode (see README).
+      RAILS_ENV: ${OMNI_RAILS_ENV:-production}
+      FORCE_SSL: "false" # services call omni-core over plain http inside the network; nginx sends HSTS
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE must be set in the server .env}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:?OMNI_SECRETS_KEY must be set in the server .env}
+      OMNI_SERVICE_TOKEN_SECRET: ${OMNI_SERVICE_TOKEN_SECRET:?OMNI_SERVICE_TOKEN_SECRET must be set in the server .env}
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:?OMNI_FLOWS_SERVICE_TOKEN_SECRET must be set in the server .env}
+      OMNI_OIDC_ISSUER: ${OMNI_OIDC_ISSUER:?OMNI_OIDC_ISSUER must be set in the server .env (the public https address of the realm)}
+      POSTGRES_USERNAME: ${OMNI_CORE_DB_USER:-${POSTGRES_USER:-fonex}}
+      POSTGRES_PASSWORD: ${OMNI_CORE_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in the server .env}}
+      FRONTEND_URL: ${PUBLIC_URL}
+      META_WEBHOOK_BASE_URL: ${META_WEBHOOK_BASE_URL:-}
+      OMNI_INSTALLED_SERVICES: ${OMNI_INSTALLED_SERVICES:-omni-ai,omni-flows,omni-voice}
+      OMNI_DEFAULT_TIMEZONE: ${OMNI_DEFAULT_TIMEZONE:-Africa/Cairo}
+      OMNI_MAIL_ALLOWED_INTERNAL_HOSTS: ${OMNI_MAIL_ALLOWED_INTERNAL_HOSTS:-}
+      # Threads of the background worker that send webhooks, and how many of them one company may hold.
+      OMNI_WEBHOOK_WORKERS: ${OMNI_WEBHOOK_WORKERS:-4}
+      OMNI_MAIL_WORKERS: ${OMNI_MAIL_WORKERS:-3}
+      OMNI_WEBHOOK_COMPANY_WORKERS: ${OMNI_WEBHOOK_COMPANY_WORKERS:-2}
+      OMNI_WEBHOOK_MAX_WAITING: ${OMNI_WEBHOOK_MAX_WAITING:-200000}
+      RAILS_EAGER_LOAD: "1"
+      LOG_LEVEL: info
+  omni-worker-ai:
+    <<: *app
+    extends:
+      file: ../dev/docker-compose.yml
+      service: omni-worker
+    image: ${IMAGE_PREFIX}/omni-core:${TAG}
+    command: ["bundle", "exec", "sidekiq", "-C", "engines/omni_core/config/sidekiq/ai.yml"]
+    scale: ${OMNI_AI_JOB_WORKERS:-1}
+    environment: *worker_env
+  omni-worker-background:
+    <<: *app
+    extends:
+      file: ../dev/docker-compose.yml
+      service: omni-worker
+    image: ${IMAGE_PREFIX}/omni-core:${TAG}
+    command: ["bundle", "exec", "sidekiq", "-C", "engines/omni_core/config/sidekiq/background.yml"]
+    scale: ${OMNI_BACKGROUND_WORKERS:-1}
+    environment: *worker_env
+  omni-ai:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-ai:${TAG}
+    environment:
+      APP_ENV: development
+      # A server keeps the address checks and the custom-tool sandbox on.
+      OMNI_AI_DEV_UNSAFE: "false"
+      DATABASE_URL: postgresql+psycopg://${OMNI_AI_DB_USER:-${POSTGRES_USER:-fonex}}:${OMNI_AI_DB_PASSWORD:-${POSTGRES_PASSWORD:-fonex_dev_password}}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+  omni-ai-worker:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-ai:${TAG}
+    environment:
+      APP_ENV: development
+      # A server keeps the address checks and the custom-tool sandbox on.
+      OMNI_AI_DEV_UNSAFE: "false"
+      DATABASE_URL: postgresql+psycopg://${OMNI_AI_DB_USER:-${POSTGRES_USER:-fonex}}:${OMNI_AI_DB_PASSWORD:-${POSTGRES_PASSWORD:-fonex_dev_password}}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+  omni-ai-voice-worker:
+    <<: *app
+    mem_limit: ${OMNI_VOICE_MEM_LIMIT:-3g}
+    image: ${IMAGE_PREFIX}/omni-ai:${TAG}
+    environment:
+      APP_ENV: development
+      # A server keeps the address checks and the custom-tool sandbox on.
+      OMNI_AI_DEV_UNSAFE: "false"
+      DATABASE_URL: postgresql+psycopg://${OMNI_AI_DB_USER:-${POSTGRES_USER:-fonex}}:${OMNI_AI_DB_PASSWORD:-${POSTGRES_PASSWORD:-fonex_dev_password}}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+  omni-flows:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-flows:${TAG}
+    environment:
+      DATABASE_URL: postgres://${OMNI_FLOWS_DB_USER:-${POSTGRES_USER:-fonex}}:${OMNI_FLOWS_DB_PASSWORD:-${POSTGRES_PASSWORD:-fonex_dev_password}}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+  omni-voice:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-voice:${TAG}
+    environment:
+      DATABASE_URL: postgres://${OMNI_VOICE_DB_USER:-${POSTGRES_USER:-fonex}}:${OMNI_VOICE_DB_PASSWORD:-${POSTGRES_PASSWORD:-fonex_dev_password}}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+  omni-web:
+    <<: *app
+    image: ${IMAGE_PREFIX}/omni-web:${TAG}
+  widget:
+    <<: *app
+    image: ${IMAGE_PREFIX}/widget:${TAG}
