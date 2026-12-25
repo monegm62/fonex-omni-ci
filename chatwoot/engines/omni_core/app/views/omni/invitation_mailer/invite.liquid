@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="{{ language }}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>{{ brand.name | escape }}</title>
+    <!--[if mso]>
+    <xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>
+    <style>td, p, h1, a, center { font-family: 'Segoe UI', Tahoma, Arial, sans-serif !important; }</style>
+    <![endif]-->
+    <style>
+      @media only screen and (max-width: 600px) {
+        .page { padding: 16px 8px !important; }
+        .pad { padding-left: 24px !important; padding-right: 24px !important; }
+      }
+    </style>
+  </head>
+  {% assign font = "font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Tahoma, Arial, sans-serif;" %}
+  <body bgcolor="#EEF1F6" style="margin: 0; padding: 0; width: 100%; background-color: #EEF1F6; -webkit-text-size-adjust: 100%;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EEF1F6" style="background-color: #EEF1F6;">
+      <tr>
+        <td class="page" align="center" style="padding: 40px 16px;">
+          <!--[if mso]><table role="presentation" align="center" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; margin: 0 auto;">
+            <tr>
+              <td class="pad" dir="{{ direction }}" align="{{ start }}" bgcolor="{{ brand.primary }}" style="padding: 24px 40px; background-color: {{ brand.primary }}; border-radius: 12px 12px 0 0; {{ font }} font-size: 22px; line-height: 28px; font-weight: 700; color: {{ brand.on_primary }};">
+                <span dir="ltr">{{ brand.name | escape }}<span style="color: {{ brand.accent }};">.</span></span>
+              </td>
+            </tr>
+            <tr>
+              <td class="pad" dir="{{ direction }}" align="{{ start }}" bgcolor="#FFFFFF" style="padding: 36px 40px 32px; background-color: #FFFFFF; border-radius: 0 0 12px 12px;">
+                <h1 style="margin: 0 0 12px; {{ font }} font-size: 22px; line-height: 30px; font-weight: 700; color: #101828;">{{ texts.greeting | escape }}</h1>
+                <p style="margin: 0 0 24px; {{ font }} font-size: 16px; line-height: 26px; color: #344054;">{{ texts.body | escape }}</p>
+
+                <table role="presentation" dir="{{ direction }}" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td width="76" bgcolor="#F5F7FB" style="width: 44px; padding: 16px; background-color: #F5F7FB; border-radius: {{ card_start }};">
+                      <table role="presentation" width="44" cellpadding="0" cellspacing="0" border="0" style="width: 44px;">
+                        <tr>
+                          <td width="44" height="44" align="center" valign="middle" bgcolor="{{ brand.primary }}" style="width: 44px; height: 44px; background-color: {{ brand.primary }}; border-radius: 8px; {{ font }} font-size: 19px; line-height: 24px; font-weight: 700; color: {{ brand.on_primary }};">{{ workspace.initial | escape }}</td>
+                        </tr>
+                      </table>
+                    </td>
+                    <td align="{{ start }}" valign="middle" bgcolor="#F5F7FB" style="padding: 16px 0; background-color: #F5F7FB; border-radius: {{ card_end }}; {{ font }}">
+                      <span style="font-size: 16px; line-height: 24px; font-weight: 600; color: #101828;">{{ workspace.name | escape }}</span><br />
+                      <span style="font-size: 14px; line-height: 20px; color: #667085;">{{ texts.role | escape }}</span>
+                    </td>
+                  </tr>
+                </table>
+
+                <table role="presentation" dir="{{ direction }}" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td align="{{ start }}" style="padding: 28px 0;">
+                      <!--[if mso]>
+                      <v:roundrect href="{{ action_url | escape }}" style="height:48px;v-text-anchor:middle;width:220px;" arcsize="17%" stroke="f" fillcolor="{{ brand.primary }}">
+                        <w:anchorlock xmlns:w="urn:schemas-microsoft-com:office:word" />
+                        <center style="color:{{ brand.on_primary }};font-size:16px;font-weight:bold;">{{ texts.button | escape }}</center>
+                      </v:roundrect>
+                      <![endif]-->
+                      <!--[if !mso]><!-- -->
+                      <a href="{{ action_url | escape }}" style="display: inline-block; min-width: 156px; padding: 12px 32px; background-color: {{ brand.primary }}; border-radius: 8px; {{ font }} font-size: 16px; line-height: 24px; font-weight: 600; text-align: center; text-decoration: none; color: {{ brand.on_primary }};">{{ texts.button | escape }}</a>
+                      <!--<![endif]-->
+                    </td>
+                  </tr>
+                  <tr>
+                    <td align="{{ start }}" style="padding: 20px 0 0; border-top: 1px solid #E4E7EC; {{ font }} font-size: 13px; line-height: 20px; color: #667085;">{{ texts.note | escape }}</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+          <!--[if mso]></td></tr></table><![endif]-->
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

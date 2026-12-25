@@ -1,0 +1,140 @@
+{
+ "language": "",
+ "settings": {
+  "languageDetection": true
+ },
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "n",
+      "type": "text",
+      "name": "n",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "any",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-n",
+      "source": "s",
+      "target": "n",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "i",
+      "type": "text",
+      "name": "i",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "{{config.company}} {{translate.hello}}",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-i",
+      "source": "s",
+      "target": "i",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "INTENT",
+     "value": "opening hours"
+    }
+   ],
+   "configurations": {
+    "company": "Demo"
+   },
+   "translations": {
+    "ar": {
+     "hello": "أهلا"
+    }
+   }
+  }
+ ],
+ "script": [
+  {
+   "say": "Opening hour"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "Demo أهلا"
+  ],
+  "trail": [
+   "s",
+   "i"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}

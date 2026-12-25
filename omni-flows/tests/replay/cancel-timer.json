@@ -1,0 +1,145 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "set",
+      "type": "set_timer",
+      "name": "set",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "identifier": "remind",
+       "hours": 0,
+       "minutes": 1,
+       "seconds": 0
+      }
+     },
+     {
+      "id": "cancel",
+      "type": "cancel_timer",
+      "name": "cancel",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "identifier": "remind"
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-set",
+      "source": "s",
+      "target": "set",
+      "source_port": "out"
+     },
+     {
+      "id": "set-out-cancel",
+      "source": "set",
+      "target": "cancel",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "r",
+      "type": "text",
+      "name": "r",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "Still there, {{context.userInfo.name}}? {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-r",
+      "source": "s",
+      "target": "r",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "REMINDER_EXPIRATION",
+     "value": "remind"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "advance": 120
+  }
+ ],
+ "expect": {
+  "outbound": [],
+  "trail": [
+   "s",
+   "set",
+   "cancel"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}

@@ -1,0 +1,207 @@
+{
+ "channel": "whatsapp",
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "b",
+      "type": "interactive_button",
+      "name": "b",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "header_type": "image",
+       "header_link": "https://example.com/a.png",
+       "body": "Sure?",
+       "footer": "",
+       "action_title": "",
+       "buttons": [
+        {
+         "id": "a",
+         "title": "Yes",
+         "description": "",
+         "payload": [
+          {
+           "id": "a-k",
+           "key": "k",
+           "value": "y"
+          }
+         ]
+        },
+        {
+         "id": "b",
+         "title": "No",
+         "description": "",
+         "payload": [
+          {
+           "id": "b-k",
+           "key": "k",
+           "value": "n"
+          }
+         ]
+        }
+       ],
+       "retry_count": 0,
+       "failure_messages": [
+        {
+         "id": "f0",
+         "text": "Please choose"
+        }
+       ],
+       "intents": []
+      }
+     },
+     {
+      "id": "t0",
+      "type": "text",
+      "name": "t0",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "chose a {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "t1",
+      "type": "text",
+      "name": "t1",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "chose b {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "bad",
+      "type": "text",
+      "name": "bad",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "gave up",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-b",
+      "source": "s",
+      "target": "b",
+      "source_port": "out"
+     },
+     {
+      "id": "b-option:a-t0",
+      "source": "b",
+      "target": "t0",
+      "source_port": "option:a"
+     },
+     {
+      "id": "b-option:b-t1",
+      "source": "b",
+      "target": "t1",
+      "source_port": "option:b"
+     },
+     {
+      "id": "b-failure-bad",
+      "source": "b",
+      "target": "bad",
+      "source_port": "failure"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ],
+   "type": "whatsapp"
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "say": "yes"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   {
+    "kind": "buttons",
+    "header": {
+     "type": "image",
+     "link": "https://example.com/a.png"
+    },
+    "body": "Sure?",
+    "footer": "",
+    "buttons": [
+     {
+      "title": "Yes",
+      "description": "",
+      "payload": "o:b:a"
+     },
+     {
+      "title": "No",
+      "description": "",
+      "payload": "o:b:b"
+     }
+    ]
+   },
+   "chose a y"
+  ],
+  "trail": [
+   "s",
+   "b?",
+   "b<",
+   "b",
+   "t0"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}
