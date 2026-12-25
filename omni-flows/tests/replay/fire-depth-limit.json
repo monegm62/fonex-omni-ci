@@ -1,0 +1,94 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "f",
+      "type": "fire",
+      "name": "f",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "trigger_key": "WEBHOOK",
+       "trigger_value": "again"
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-f",
+      "source": "s",
+      "target": "f",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    },
+    {
+     "key": "WEBHOOK",
+     "value": "again"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  }
+ ],
+ "expect": {
+  "outbound": [],
+  "trail": [
+   "s",
+   "f",
+   "s",
+   "f",
+   "s",
+   "f",
+   "s",
+   "f",
+   "s",
+   "f",
+   "s",
+   "f!"
+  ],
+  "statuses": [
+   "completed",
+   "completed",
+   "completed",
+   "completed",
+   "completed",
+   "failed"
+  ],
+  "errorTypes": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   "STEP_EXECUTION_ERROR"
+  ]
+ }
+}

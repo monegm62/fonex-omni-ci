@@ -1,0 +1,118 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034 # settings and fields read by the scripts that source this file
+# Shared by fonex-deploy.sh, backup.sh, db-roles.sh, alert.sh and production-check.sh. Source it, do not run it.
+# PG_CONTAINER names the Postgres container; empty means the client tools of this machine.
+
+log() { echo "$(date '+%F %T') $*"; }
+die() { log "ERROR: $*" >&2; exit 1; }
+
+env_value() { # env_value <name>: from SITE_DIR/.env, without surrounding quotes
+  local v
+  v=$(sed -n "s/^$1=//p" "$SITE_DIR/.env" | tail -1)
+  v=${v%$'\r'}
+  if [[ "$v" == \"*\" || "$v" == \'*\' ]]; then v=${v:1:-1}; fi
+  printf '%s' "$v"
+}
+
+load_config() { # deploy.conf of this server
+  HOME_DIR="${FONEX_DEPLOY_HOME:-$HOME/fonex-omni-deploy}"
+  [ -f "$HOME_DIR/deploy.conf" ] || die "$HOME_DIR/deploy.conf is missing"
+  # shellcheck source=/dev/null
+  . "$HOME_DIR/deploy.conf"
+  STATE="$HOME_DIR/state"
+  mkdir -p "$STATE"
+  PG_CONTAINER="${PG_CONTAINER-$PROJECT-postgres-1}"
+}
+
+db_admin() { env_value POSTGRES_USER; }
+db_name() { env_value POSTGRES_DB; }
+
+pg() { if [ -n "${PG_CONTAINER:-}" ]; then docker exec -i "$PG_CONTAINER" "$@"; else "$@"; fi; }
+# sql <database> [psql arguments]: as the database administrator, statements from -c or stdin
+sql() {
+  local db=$1
+  shift
+  if [ "${1:-}" = -c ]; then
+    # `docker exec -i` reads all of stdin, also with -c: it would eat the lines of a caller's loop.
+    pg psql -qAtX -v ON_ERROR_STOP=1 -U "$(db_admin)" -d "$db" "$@" </dev/null
+  else
+    pg psql -qAtX -v ON_ERROR_STOP=1 -U "$(db_admin)" -d "$db" "$@"
+  fi
+}
+
+dump_db() { # dump_db <database> <file> [pg_dump arguments]: custom format, checked by listing it
+  local db=$1 out=$2
+  shift 2
+  (
+    umask 077
+    pg pg_dump -Fc -U "$(db_admin)" "$@" "$db" </dev/null >"$out.part"
+  ) && pg pg_restore -l <"$out.part" >/dev/null && mv "$out.part" "$out"
+}
+
+replace_db() { # replace_db <database> <file>: drop and recreate, so nothing newer than the dump stays
+  local u
+  u=$(db_admin)
+  pg dropdb -U "$u" --force --if-exists "$1" </dev/null && pg createdb -U "$u" "$1" </dev/null &&
+    pg pg_restore -U "$u" -d "$1" --exit-on-error <"$2"
+}
+
+# --- keys of a running server ------------------------------------------------
+# Data already stored is readable only with the key that wrote it.
+STORED_DATA_KEYS="SECRET_KEY_BASE OMNI_SECRETS_KEY ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"
+
+# changed_keys <file of NAME=value lines now running> <file of NAME=value lines about to run>
+# Prints the names (never the values) that would change. An empty running value is not a key in use.
+changed_keys() {
+  local name old new
+  for name in $STORED_DATA_KEYS; do
+    old=$(sed -n "s/^$name=//p" "$1" | tail -1)
+    new=$(sed -n "s/^$name=//p" "$2" | tail -1)
+    [ -z "$old" ] || [ "$old" = "$new" ] || echo "$name"
+  done
+}
+
+container_env() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null; }
+
+# --- own database login per service -------------------------------------------
+# role : password setting : schemas it owns
+DB_ROLES="omni_core:OMNI_CORE_DB_PASSWORD:public,omni,analytics
+omni_ai:OMNI_AI_DB_PASSWORD:omni_ai
+omni_flows:OMNI_FLOWS_DB_PASSWORD:omni_flows
+omni_voice:OMNI_VOICE_DB_PASSWORD:omni_voice
+omni_keycloak:KEYCLOAK_DB_PASSWORD:keycloak"
+
+roles_enabled() { # is any service password set?
+  local role var rest
+  while IFS=: read -r role var rest; do [ -z "$(env_value "$var")" ] || return 0; done <<<"$DB_ROLES"
+  return 1
+}
+
+# --- Keycloak ------------------------------------------------------------------
+# accounts_in_container <container>: true when Keycloak's accounts are lost with its container, because it has
+# neither its own database nor a data folder outside.
+accounts_in_container() {
+  local settings
+  settings=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}{{range .Config.Cmd}}{{println .}}{{end}}{{range .Mounts}}{{println "mount" .Destination}}{{end}}' "$1" 2>/dev/null) || return 1
+  ! grep -qE '^(KC_DB=|--db[= ])(postgres|maria|mysql|mssql|oracle)|^mount /opt/keycloak/data(/h2)?$' <<<"$settings"
+}
+
+# A longer one is not guessed; it must also be so when Keycloak already uses it.
+strong_admin_password() { [ "${#1}" -ge 16 ]; }
+
+# The start of every script that runs inside the Keycloak container. The first line of stdin is
+# KEYCLOAK_ADMIN_PASSWORD of .env; a server that still has the password it was started with is told by login=old.
+KC_LOGIN=$(cat <<'IN'
+set -eu
+read -r admin_password
+conf=$(mktemp); trap 'rm -f "$conf"' EXIT
+kc() { cmd=$1; shift; /opt/keycloak/bin/kcadm.sh "$cmd" "$@" --config "$conf"; }
+user=${KC_BOOTSTRAP_ADMIN_USERNAME:-${KEYCLOAK_ADMIN:-}}
+sign_in() {
+  [ -n "$1" ] || return 1
+  KC_CLI_PASSWORD=$1 /opt/keycloak/bin/kcadm.sh config credentials --config "$conf" --server http://localhost:8080/auth --realm master --user "$user" >/dev/null 2>&1
+}
+login=env
+sign_in "$admin_password" || { login=old; sign_in "${KC_BOOTSTRAP_ADMIN_PASSWORD:-${KEYCLOAK_ADMIN_PASSWORD:-}}"; } ||
+  { echo "cannot sign in to Keycloak as its administrator" >&2; exit 1; }
+IN
+)

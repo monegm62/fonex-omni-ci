@@ -1,0 +1,100 @@
+{
+  "id": "fonex-omni",
+  "realm": "fonex-omni",
+  "displayName": "Fonex Omni",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 15,
+  "waitIncrementSeconds": 60,
+  "minimumQuickLoginWaitSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "passwordPolicy": "length(8) and notUsername(undefined) and notEmail(undefined)",
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "rememberMe": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "ar"
+  ],
+  "defaultLocale": "en",
+  "loginTheme": "fonex-omni",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 3600,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "omni_admin",
+        "description": "Fonex Omni Workspace Administrator"
+      },
+      {
+        "name": "omni_supervisor",
+        "description": "Fonex Omni Contact Center Supervisor"
+      },
+      {
+        "name": "omni_agent",
+        "description": "Fonex Omni Service Desk Agent"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "omni-web",
+      "name": "Fonex Omni Web Application",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${OMNI_PUBLIC_URL}/*"
+      },
+      "rootUrl": "${OMNI_PUBLIC_URL}",
+      "redirectUris": [
+        "${OMNI_PUBLIC_URL}/app/auth/callback",
+        "${OMNI_PUBLIC_URL}/auth/callback"
+      ],
+      "webOrigins": [
+        "${OMNI_PUBLIC_URL}"
+      ],
+      "protocolMappers": [
+        {
+          "name": "omni-realm-roles-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "omni_roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "omni-audience-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "omni-web",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

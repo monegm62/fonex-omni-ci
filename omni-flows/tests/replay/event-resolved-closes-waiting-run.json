@@ -1,0 +1,142 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "ask",
+      "type": "user_input",
+      "name": "ask",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "question": "Q",
+       "parameter": "p",
+       "retry_count": 0
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-ask",
+      "source": "s",
+      "target": "ask",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "bye",
+      "type": "text",
+      "name": "bye",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "Bye",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-bye",
+      "source": "s",
+      "target": "bye",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "SYSTEM_EVENT",
+     "value": "conversation_resolved"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "event": {
+    "event": "conversation_resolved",
+    "conversationId": 100,
+    "id": "e1"
+   }
+  },
+  {
+   "event": {
+    "event": "conversation_resolved",
+    "conversationId": 100,
+    "id": "e1"
+   }
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "Q",
+   "Bye"
+  ],
+  "trail": [
+   "s",
+   "ask?",
+   "s",
+   "bye"
+  ],
+  "statuses": [
+   "cancelled",
+   "completed"
+  ]
+ }
+}

@@ -1,0 +1,426 @@
+# nginx for a server. Copy it, replace the two markers and the certificate paths, then `nginx -t`.
+#   __DOMAIN__          every name (or address) that people and Meta use, with spaces between them, the main one
+#                       first, for example: support.example.com hooks.example.com
+#   __TLS_CERT__ / __TLS_KEY__   paths inside the nginx container
+# For port 443 only: the services get the name without a port, so their links would miss another one.
+# The paths and limits are those of dev/nginx/dev.conf: keep them alike.
+worker_processes auto;
+# An open web chat or inbox holds two connections, and every connection is an open file. README, step 5, says what this needs.
+worker_rlimit_nofile 20480;
+
+events {
+  worker_connections 8192;
+}
+
+http {
+  # help-centre http: begin
+  # The public help centre: pages are kept for the minute their Cache-Control says, and guessing is held back.
+  proxy_cache_path /tmp/omni-help-cache keys_zone=omni_help:10m max_size=200m inactive=10m;
+  limit_req_zone $binary_remote_addr zone=omni_help_pages:10m rate=20r/s;
+  # help-centre http: end
+
+  include       /etc/nginx/mime.types;
+  default_type  application/octet-stream;
+  sendfile      on;
+
+  map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+  }
+
+  # The services believe the address in X-Forwarded-For (limits, keys tied to an address), so each location
+  # writes the one nginx sees and drops what the caller sent. With another proxy in front that is the proxy's: name
+  # it here with set_real_ip_from and real_ip_header (nginx's realip module).
+
+  # The public webhooks are checked in the service: this holds back a sender who is guessing.
+  limit_req_zone $binary_remote_addr zone=flows_webhooks:10m rate=60r/s;
+  # The public API counts each key and address itself: this keeps a flood away from it.
+  limit_req_zone $binary_remote_addr zone=public_api:10m rate=20r/s;
+  # Passwords and new tokens. Generous, because a whole office signs in from one address: Keycloak locks the
+  # account that somebody guesses at. An empty key is not counted.
+  map $request_method $sign_in_address {
+    default "";
+    POST    $binary_remote_addr;
+  }
+  limit_req_zone $sign_in_address zone=sign_in:10m rate=5r/s;
+
+  server_tokens off;
+
+  ssl_certificate __TLS_CERT__;
+  ssl_certificate_key __TLS_KEY__;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:tls:10m;
+  ssl_session_timeout 1h;
+
+  server {
+    listen 80;
+    server_name __DOMAIN__;
+    # Meta and browsers must use https.
+    return 301 https://$server_name$request_uri; # the first name
+  }
+
+  # Any other name gets no answer: the services write the name of the request into links.
+  server {
+    listen 443 ssl default_server;
+    http2 on;
+    server_name _;
+    return 444;
+  }
+
+  server {
+    listen 443 ssl;
+    http2 on;
+    server_name __DOMAIN__;
+
+    # Security headers. A location with its own add_header repeats them.
+    # One year of HSTS: add it only when the certificate is real and renews itself.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Root redirects to /app
+    location = / {
+      return 302 /app/;
+    }
+
+    # Keycloak drops what follows a semicolon, so with one a path could pass the rules below.
+    location ~ "^/auth/.*;" {
+      return 404;
+    }
+
+    # The Keycloak admin console and its master realm: only from an address you allow.
+    location ~ ^/auth/(admin|realms/master)(/|$) {
+      # allow YOUR.OFFICE.ADDRESS;
+      deny all;
+      proxy_pass http://keycloak:8080;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-Port "";
+      proxy_set_header X-Forwarded-Prefix "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~ ^/auth/realms/[^/]+/(login-actions/|protocol/openid-connect/token) {
+      limit_req zone=sign_in burst=200 nodelay;
+      limit_req_status 429;
+      proxy_pass http://keycloak:8080;
+      proxy_set_header Host $host;
+      # Keycloak would write these into the links of its mails, so a caller may not choose them.
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-Port "";
+      proxy_set_header X-Forwarded-Prefix "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Keycloak OIDC
+    location /auth/ {
+      proxy_pass http://keycloak:8080/auth/;
+      proxy_set_header Host $host;
+      # Keycloak would write these into the links of its mails, so a caller may not choose them.
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-Port "";
+      proxy_set_header X-Forwarded-Prefix "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Fonex Omni web app
+    location /app/ {
+      # An add_header here replaces the server's, so those are repeated. Only the admin app gets these:
+      # the widget runs inside customers' sites and Keycloak sends its own.
+      # Images and media may be https: store products, banners and files on a social network's servers.
+      add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' wss://$http_host; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" always;
+      add_header Strict-Transport-Security "max-age=31536000" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+      proxy_pass http://omni-web:5173/app/;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+      proxy_set_header Host $http_host;
+    }
+
+    # Service-to-service API (omni-ai -> omni-core): never reachable from browsers.
+    location /api/omni/internal/ {
+      return 404;
+    }
+
+    # Meta's WhatsApp webhooks: the app callback and the per-number ones. A batch can reach 3 MB.
+    location /webhooks/whatsapp {
+      client_max_body_size 4m;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Files. Each limit is the product's own plus the multipart wrapping (deploy/tests/nginx-paths.py compares
+    # them); every other API path keeps the 1 MB default.
+    # One picture pasted into a ticket: 10 MB.
+    location ~ ^/api/omni/v1/tickets/uploads(\.json|/)?$ {
+      client_max_body_size 11m;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Chat files are up to 40 MB; a ticket takes several files of 10 MB in one request.
+    location ~ ^/api/omni/v1/(widget/[^/]+/messages|inbox/conversations/[^/]+/(messages|resolve)|tickets(/[^/]+(/attachments)?)?)(\.json|/)?$ {
+      client_max_body_size 41m;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Questions and answers: 5 MB.
+    location ~ ^/api/omni/v1/faqs/import(\.json|/)?$ {
+      client_max_body_size 6m;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Contacts and campaign audiences: 20 MB.
+    location ~ ^/api/omni/v1/(contacts/import|campaigns/audience-uploads)(\.json|/)?$ {
+      client_max_body_size 21m;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The business logo upload: 2 MB plus the multipart wrapping.
+    location ~ ^/api/omni/v1/business-info/logo(\.json|/)?$ {
+      client_max_body_size 3m;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Files of a conversation, by signed address: read only.
+    location ~ ^/rails/active_storage/(blobs|representations|disk)/ {
+      limit_except GET { deny all; }
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Help centre article images: 2 MB plus the multipart wrapping.
+    location ~ ^/api/omni/v1/help-articles/images(\.json|/)?$ {
+      client_max_body_size 3m;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # help-centre server: begin
+    # The public help centre of each workspace (Off until an Admin turns it on). The cache key is the
+    # address alone, so a reader sends no body to the app.
+    location /help/ {
+      limit_req zone=omni_help_pages burst=40 nodelay;
+      limit_req_status 429;
+      proxy_cache omni_help;
+      proxy_cache_lock on;
+      proxy_cache_use_stale updating;
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      proxy_pass http://omni-core:3000/api/omni/help/;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The vote is the one request with a body.
+    location ~ ^/help/[^/]+/a/[0-9]+/vote$ {
+      limit_req zone=omni_help_pages burst=40 nodelay;
+      limit_req_status 429;
+      rewrite ^/help/(.*)$ /api/omni/help/$1 break;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The view pixel is never cached, so it must not wait in the cache lock.
+    location ~ ^/help/[^/]+/a/[0-9]+/seen$ {
+      limit_req zone=omni_help_pages burst=40 nodelay;
+      limit_req_status 429;
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      rewrite ^/help/(.*)$ /api/omni/help/$1 break;
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~ ^/api/omni/v1/help-images/ {
+      proxy_cache omni_help;
+      proxy_cache_lock on;
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      proxy_pass http://omni-core:3000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The public pages have one address, /help/, with its limits and cache.
+    location /api/omni/help/ {
+      return 404;
+    }
+    # help-centre server: end
+
+    # Chatwoot + Omni:: Core Engine APIs
+    # Only the product's own API is public. Chatwoot's own /api/v1 does not apply
+    # workgroup or Collaborator limits, so it is never reachable from outside.
+    location /api/ {
+      return 404;
+    }
+
+    # The public API, for programs with a key. A workspace's switch turns it on; Off, omni-core answers 404.
+    location /api/omni/public/ {
+      limit_req zone=public_api burst=40 nodelay;
+      limit_req_status 429;
+      client_max_body_size 128k; # omni-core refuses more than 64 KB in the API's own words
+      error_page 413 @public_api_too_large;
+      error_page 429 @public_api_busy;
+      proxy_pass http://omni-core:3000/api/omni/public/;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location @public_api_too_large {
+      default_type application/json;
+      return 413 '{"error":{"code":"too_large","message":"The body is larger than 64 KB","request_id":null}}';
+    }
+
+    location @public_api_busy {
+      default_type application/json;
+      add_header Retry-After 1 always;
+      return 429 '{"error":{"code":"rate_limited","message":"Too many requests","request_id":null}}';
+    }
+
+    location /api/omni/ {
+      proxy_pass http://omni-core:3000/api/omni/;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # ActionCable WebSocket
+    location /cable {
+      proxy_pass http://omni-core:3000/cable;
+      proxy_http_version 1.1;
+      proxy_read_timeout 1h; # an idle socket must stay open
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Host "";
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header Client-IP "";
+      proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Agentic AI service (FastAPI)
+    location /ai/ {
+      client_max_body_size 21m; # knowledge files are up to 20 MB; the service checks the size itself
+      proxy_pass http://omni-ai:8001/;
+      proxy_set_header Host $http_host;
+      proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    # For omni-core and omni-ai, which call omni-flows directly.
+    location /flows/internal/ {
+      return 404;
+    }
+
+    location /flows/webhooks/ {
+      limit_req zone=flows_webhooks burst=60 nodelay;
+      limit_req_status 429;
+      client_max_body_size 256k;
+      proxy_pass http://omni-flows:8002/webhooks/;
+      proxy_set_header Host $http_host;
+      proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    # Automation Flows service (Node/TS)
+    location /flows/ {
+      client_max_body_size 6m; # flow imports and drafts are up to 5 MB
+      proxy_pass http://omni-flows:8002/;
+      proxy_set_header Host $http_host;
+      proxy_set_header X-Forwarded-For $remote_addr;
+    }
+
+    # Voice / CTI signalling service (Node/TS)
+    location /voice/ {
+      proxy_pass http://omni-voice:8003/;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+      proxy_set_header Host $http_host;
+    }
+
+    # Embeddable Webchat Widget (Phase 1)
+    location /widget/ {
+      proxy_pass http://widget:5174/;
+      proxy_set_header Host $http_host;
+    }
+  }
+}
