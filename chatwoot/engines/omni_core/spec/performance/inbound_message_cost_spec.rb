@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require_relative '../omni_spec_helper'
+
+# What one inbound customer message costs, through every job it starts. The limits are the counts of
+# 2026-12-25: a change that needs more statements per message must say why.
+RSpec.describe 'Cost of an inbound WhatsApp message', type: :job do
+  let(:account) { create(:account) }
+  let(:channel) do
+    create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+  end
+  let(:customers) { 5 }
+
+  before do
+    Omni::WorkspaceSetting.create!(account: account)
+    create(:inbox_member, inbox: channel.inbox, user: create(:user, account: account, role: :agent))
+  end
+
+  def payload(customer, turn)
+    phone = format('1555%07d', customer)
+    value = {
+      metadata: { phone_number_id: channel.provider_config['phone_number_id'], display_phone_number: channel.phone_number.delete('+') },
+      contacts: [{ profile: { name: "Customer #{customer}" }, wa_id: phone }],
+      messages: [{ from: phone, id: "wamid.#{customer}.#{turn}", type: 'text', timestamp: Time.current.to_i.to_s,
+                   text: { body: "Is the blue one in stock? #{turn}" } }]
+    }
+    { phone_number: channel.phone_number, object: 'whatsapp_business_account',
+      entry: [{ changes: [{ field: 'messages', value: value }] }] }.with_indifferent_access
+  end
+
+  # SQL statements per message; +turn+ 0 is the first message of a new customer.
+  def statements_per_message(turn)
+    count = 0
+    counter = lambda do |*, event|
+      count += 1 unless event[:cached] || event[:name] == 'SCHEMA' || event[:sql].match?(/\A(RELEASE )?SAVEPOINT/)
+    end
+    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+      perform_enqueued_jobs do
+        customers.times { |customer| Webhooks::WhatsappEventsJob.perform_later(payload(customer, turn)) }
+      end
+    end
+    count.to_f / customers
+  end
+
+  it 'stays within its number of SQL statements' do
+    first = statements_per_message(0)
+    statements_per_message(1)
+    later = statements_per_message(2)
+    puts "[INBOUND_COST] new customer #{first} SQL, next message #{later} SQL"
+
+    expect(Message.incoming.where(account_id: account.id).count).to eq(customers * 3)
+    expect(Conversation.where(account_id: account.id).count).to eq(customers)
+    expect(first).to be <= 130
+    expect(later).to be <= 70
+  end
+end

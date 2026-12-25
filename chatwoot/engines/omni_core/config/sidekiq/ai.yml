@@ -1,0 +1,7 @@
+# Worker 2 of 3: jobs that wait seconds for a model. Alone, so they never hold up a customer's message.
+---
+:concurrency: <%= ENV.fetch('SIDEKIQ_CONCURRENCY', 15) %>
+:timeout: 25
+:max_retries: 3
+:queues:
+  - omni_ai
