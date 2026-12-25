@@ -1,0 +1,129 @@
+{
+ "http": [
+  {
+   "status": 200,
+   "body": "{\"state\": \"sent\"}",
+   "headers": {
+    "content-type": "application/json"
+   }
+  }
+ ],
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "api",
+      "type": "api",
+      "name": "api",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "url": "https://api.example.com/o",
+       "method": "POST",
+       "query": [
+        {
+         "id": "q",
+         "key": "id",
+         "value": "{{context.lastMessage}}"
+        }
+       ],
+       "headers": [
+        {
+         "id": "h",
+         "key": "Authorization",
+         "value": "Bearer sample"
+        }
+       ],
+       "body": "{\"c\": {{context.contactId}}}",
+       "response_parameter": "r"
+      }
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "name": "t",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "{{params.r.status}}:{{params.r.data.state}}{{params.r.error}}",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-api",
+      "source": "s",
+      "target": "api",
+      "source_port": "out"
+     },
+     {
+      "id": "api-out-t",
+      "source": "api",
+      "target": "t",
+      "source_port": "out"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "5"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   "200:sent"
+  ],
+  "trail": [
+   "s",
+   "api",
+   "t"
+  ],
+  "statuses": [
+   "completed"
+  ],
+  "calls": [
+   {
+    "url": "https://api.example.com/o?id=5",
+    "method": "POST",
+    "headers": {
+     "Authorization": "Bearer sample"
+    },
+    "body": "{\"c\": 7}"
+   }
+  ]
+ }
+}
