@@ -1,0 +1,567 @@
+import { OmniWidgetClient } from './client';
+import { dirForLocale, getLocaleDisplayName, getWidgetCopy } from './i18n';
+import type { PublicWidgetConfig, WidgetInitOptions, WidgetMessage } from './types';
+
+export function hexColor(value: string | undefined, fallback: string): string {
+  return value && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+}
+
+const EMOJI_LIST = ['😊', '👍', '🙏', '👋', '❤️', '🎉', '✅', '📦', '🔥', '💬'];
+
+declare global {
+  interface Window {
+    FonexOmniMobile?: {
+      postMessage: (payload: string) => void;
+    };
+  }
+}
+
+export class FonexOmniShadowWidget {
+  private readonly options: WidgetInitOptions;
+  private readonly client: OmniWidgetClient;
+  private host: HTMLElement | null = null;
+  private shadow: ShadowRoot | null = null;
+  private config: PublicWidgetConfig | null = null;
+  private isOpen = false;
+  private locale = 'en';
+  private languageSelected = false;
+  private preChatCompleted = false;
+  private emojiOpen = false;
+  private sessionToken = '';
+  private storedSessionToken = '';
+  private pubsubToken = '';
+  private messages: WidgetMessage[] = [];
+  private draftText = '';
+  private errorBanner = '';
+  private disconnectCable: (() => void) | null = null;
+
+  constructor(options: WidgetInitOptions) {
+    this.options = options;
+    this.client = new OmniWidgetClient(options.baseUrl, options.websiteToken);
+    this.isOpen = Boolean(options.initialOpen);
+    this.locale = options.locale ?? 'en';
+  }
+
+  async mount(): Promise<void> {
+    this.config = this.options.staticConfig ?? (await this.client.fetchConfig());
+    if (!this.options.locale && this.config.languages?.default_locale) {
+      this.locale = this.config.languages.default_locale;
+    }
+    this.languageSelected = !(
+      this.config.advanced.enable_language_selector &&
+      this.config.languages.allow_user_language_choice &&
+      this.config.languages.supported_locales.length > 1
+    );
+    this.preChatCompleted = !this.config.advanced.enable_pre_chat_form;
+
+    const container = this.options.inlineContainer ?? document.body;
+    this.host = document.createElement('div');
+    this.host.setAttribute('data-fonex-omni-widget', this.options.websiteToken);
+    this.shadow = this.host.attachShadow({ mode: 'open' });
+    container.appendChild(this.host);
+
+    this.restoreSessionToken();
+    this.seedWelcomeIfEmpty();
+    this.render();
+    this.emitBridge('widget:ready', { websiteToken: this.options.websiteToken });
+
+    if (this.isOpen && !this.options.previewMode && this.languageSelected && this.preChatCompleted) {
+      await this.ensureSession();
+    }
+  }
+
+  updateConfig(nextConfig: PublicWidgetConfig): void {
+    this.config = nextConfig;
+    this.languageSelected = !(
+      nextConfig.advanced.enable_language_selector &&
+      nextConfig.languages.allow_user_language_choice &&
+      nextConfig.languages.supported_locales.length > 1
+    );
+    this.preChatCompleted = !nextConfig.advanced.enable_pre_chat_form;
+    this.render();
+  }
+
+  open(): void {
+    this.isOpen = true;
+    this.render();
+    this.emitBridge('widget:open', {});
+    if (!this.options.previewMode && this.languageSelected && this.preChatCompleted && !this.sessionToken) {
+      void this.ensureSession();
+    }
+  }
+
+  close(): void {
+    this.isOpen = false;
+    this.emojiOpen = false;
+    this.render();
+    this.emitBridge('widget:close', {});
+  }
+
+  destroy(): void {
+    this.disconnectCable?.();
+    this.host?.remove();
+    this.host = null;
+    this.shadow = null;
+  }
+
+  getShadowRoot(): ShadowRoot | null {
+    return this.shadow;
+  }
+
+  private restoreSessionToken(): void {
+    if (this.options.previewMode) return;
+    try {
+      const key = `fonex_omni_widget_jwt_${this.options.websiteToken}`;
+      this.storedSessionToken = window.localStorage.getItem(key) ?? '';
+    } catch {
+      this.storedSessionToken = '';
+    }
+  }
+
+  private saveSessionToken(token: string): void {
+    this.storedSessionToken = token;
+    if (this.options.previewMode) return;
+    try {
+      window.localStorage.setItem(`fonex_omni_widget_jwt_${this.options.websiteToken}`, token);
+    } catch {
+      // Ignore storage errors in sandboxed iframes
+    }
+  }
+
+  private seedWelcomeIfEmpty(): void {
+    if (!this.config || this.messages.length > 0) return;
+    const autoWelcome = this.config.languages.auto_reply_texts?.[this.locale]?.['welcome'];
+    const welcome = autoWelcome || this.config.appearance.welcome_message;
+    if (!welcome) return;
+    this.messages = [
+      {
+        id: 'welcome-0',
+        content: welcome,
+        message_type: 'outgoing',
+        sender_name: this.config.appearance.header_title || this.config.channel_name,
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }
+
+  private async ensureSession(profile?: { name?: string; email?: string; phone_number?: string }): Promise<void> {
+    if (this.options.previewMode || this.sessionToken) return;
+    const session = await this.client.createSession(
+      {
+        identifier: this.options.identifier,
+        identifier_hash: this.options.identifierHash,
+        name: profile?.name ?? this.options.name,
+        email: profile?.email ?? this.options.email,
+        phone_number: profile?.phone_number ?? this.options.phoneNumber,
+        locale: this.locale,
+      },
+      this.storedSessionToken || undefined,
+    );
+    this.sessionToken = session.session_token;
+    this.pubsubToken = session.pubsub_token;
+    this.saveSessionToken(session.session_token);
+    if (session.messages.length > 0) {
+      this.messages = session.messages;
+    }
+    this.disconnectCable?.();
+    this.disconnectCable = this.client.connectCable(this.pubsubToken, (incoming) => {
+      if (!this.messages.some((m) => m.id === incoming.id)) {
+        this.messages = [...this.messages, incoming];
+        this.render();
+      }
+    });
+    this.render();
+  }
+
+  private async handleSend(attachment?: File | null): Promise<void> {
+    const text = this.draftText.trim();
+    if (!text && !attachment) return;
+    this.errorBanner = '';
+    this.draftText = '';
+    this.emojiOpen = false;
+
+    if (this.options.previewMode) {
+      this.messages = [
+        ...this.messages,
+        {
+          id: `preview-${Date.now()}`,
+          content: text || attachment?.name || '',
+          message_type: 'incoming',
+          sender_name: 'You',
+          created_at: new Date().toISOString(),
+        },
+      ];
+      this.render();
+      return;
+    }
+
+    try {
+      if (!this.sessionToken) {
+        await this.ensureSession();
+      }
+      const saved = await this.client.sendMessage(this.sessionToken, {
+        content: text,
+        locale: this.locale,
+        attachment,
+      });
+      if (!this.messages.some((m) => m.id === saved.id)) {
+        this.messages = [...this.messages, saved];
+      }
+      this.emitBridge('widget:message_sent', { id: saved.id });
+    } catch {
+      this.errorBanner = getWidgetCopy(this.locale).sendError;
+    }
+    this.render();
+  }
+
+  private emitBridge(event: string, payload: Record<string, unknown>): void {
+    const serialized = JSON.stringify({ source: 'fonex-omni-widget', event, payload });
+    try {
+      window.FonexOmniMobile?.postMessage(serialized);
+    } catch {
+      // Ignore native bridge absence
+    }
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ source: 'fonex-omni-widget', event, payload }, '*');
+      }
+    } catch {
+      // Ignore cross-origin postMessage restrictions
+    }
+  }
+
+  private render(): void {
+    if (!this.shadow || !this.config) return;
+    const cfg = this.config;
+    const copy = getWidgetCopy(this.locale);
+    const dir = dirForLocale(this.locale);
+    const isInline = Boolean(this.options.inlineContainer);
+    // The colours go into the style sheet as text, so anything but #RRGGBB is dropped.
+    const primary = hexColor(cfg.appearance.primary_color, '#1B2559');
+    const bubble = hexColor(cfg.appearance.bubble_color, primary);
+    const side = cfg.position.side === 'right' ? 'right' : 'left';
+    const title = cfg.appearance.header_title || cfg.channel_name || 'Online Support';
+
+    const style = `
+      <style>
+        :host { all: initial; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        * { box-sizing: border-box; }
+        .wrap {
+          ${isInline ? 'position: relative; width: 100%; height: 100%; min-height: 480px; display: flex; flex-direction: column; justify-content: flex-end;' : `position: fixed; bottom: ${cfg.position.bottom_spacing}px; ${side}: ${cfg.position.side_spacing}px; z-index: ${cfg.position.z_index};`}
+          direction: ${dir};
+        }
+        .launcher {
+          width: 58px; height: 58px;
+          border-radius: ${cfg.appearance.launcher_style === 'rounded' ? '16px' : '9999px'};
+          background: ${bubble}; color: #fff; border: none; cursor: pointer;
+          display: inline-flex; align-items: center; justify-content: center;
+          box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+          transition: transform 0.16s ease;
+          ${side === 'right' ? 'margin-inline-start: auto;' : ''}
+        }
+        .launcher:hover { transform: scale(1.05); }
+        .panel {
+          width: ${isInline ? '100%' : '372px'};
+          max-width: calc(100vw - 24px);
+          height: ${isInline ? '520px' : '560px'};
+          max-height: calc(100vh - 96px);
+          background: #fff;
+          border-radius: 14px;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+          border: 1px solid #E2E8F0;
+          margin-bottom: ${isInline ? '0' : '14px'};
+        }
+        .header {
+          background: ${primary};
+          color: #fff;
+          padding: 16px 18px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+        .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .banner-avatar {
+          width: 36px; height: 36px; border-radius: 9999px; background: rgba(255,255,255,0.2);
+          object-fit: cover; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0;
+        }
+        .title { font-size: 15px; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .subtitle { font-size: 12px; opacity: 0.9; margin: 2px 0 0; }
+        .header-actions { display: flex; align-items: center; gap: 6px; }
+        .icon-btn {
+          background: rgba(255,255,255,0.16); border: none; color: #fff;
+          border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: 12px; font-weight: 600;
+        }
+        .icon-btn:hover { background: rgba(255,255,255,0.28); }
+        .body { flex: 1; overflow-y: auto; padding: 16px; background: #F8FAFC; display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 82%; padding: 10px 13px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; word-break: break-word; }
+        .msg-out { align-self: flex-start; background: #FFFFFF; color: #1E293B; border: 1px solid #E2E8F0; border-bottom-left-radius: 4px; }
+        .msg-in { align-self: flex-end; background: ${primary}; color: #FFFFFF; border-bottom-right-radius: 4px; }
+        .gate { flex: 1; padding: 24px 20px; display: flex; flex-direction: column; justify-content: center; gap: 14px; background: #fff; }
+        .gate h3 { margin: 0; font-size: 16px; color: #0F172A; }
+        .gate p { margin: 0; font-size: 13px; color: #64748B; }
+        .lang-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .lang-btn {
+          flex: 1 1 45%; padding: 10px 12px; border-radius: 8px; border: 1px solid #CBD5E1;
+          background: #fff; color: #0F172A; font-size: 14px; font-weight: 500; cursor: pointer;
+        }
+        .lang-btn:hover { border-color: ${primary}; color: ${primary}; background: #F0FDFA; }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field label { font-size: 12px; font-weight: 600; color: #334155; }
+        .field input { padding: 9px 11px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 13.5px; }
+        .primary-btn {
+          background: ${primary}; color: #fff; border: none; border-radius: 8px;
+          padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+        }
+        .error { background: #FEF2F2; color: #B91C1C; font-size: 12px; padding: 6px 12px; border-top: 1px solid #FECACA; }
+        .composer { border-top: 1px solid #E2E8F0; background: #fff; padding: 10px 12px; }
+        .composer-row { display: flex; align-items: flex-end; gap: 8px; }
+        .composer textarea {
+          flex: 1; border: 1px solid #E2E8F0; border-radius: 8px; padding: 9px 11px;
+          font-family: inherit; font-size: 13.5px; resize: none; min-height: 40px; max-height: 96px; outline: none;
+        }
+        .composer textarea:focus { border-color: ${primary}; }
+        .send-btn {
+          width: 38px; height: 38px; border-radius: 8px; border: none; background: ${primary};
+          color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .footer {
+          display: flex; align-items: center; justify-content: space-between; padding: 7px 14px;
+          border-top: 1px solid #F1F5F9; background: #fff; font-size: 11.5px; color: #64748B;
+        }
+        .tools { display: flex; align-items: center; gap: 8px; position: relative; }
+        .tool-btn { background: transparent; border: none; color: #64748B; cursor: pointer; padding: 4px; font-size: 15px; line-height: 1; }
+        .tool-btn:hover { color: ${primary}; }
+        .emoji-pop {
+          position: absolute; bottom: 32px; inset-inline-end: 0; background: #fff; border: 1px solid #E2E8F0;
+          border-radius: 10px; padding: 6px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+          box-shadow: 0 8px 20px rgba(15,23,42,0.14);
+        }
+        .emoji-item { background: transparent; border: none; cursor: pointer; font-size: 18px; padding: 4px; border-radius: 6px; }
+        .emoji-item:hover { background: #F1F5F9; }
+      </style>
+    `;
+
+    const headerBanner =
+      cfg.appearance.show_banner && cfg.banner_url
+        ? `<img class="banner-avatar" src="${this.escapeAttr(cfg.banner_url)}" alt="${this.escapeAttr(title)}" />`
+        : `<div class="banner-avatar">${this.escapeHtml(title.slice(0, 2).toUpperCase())}</div>`;
+
+    const panelBody = !this.languageSelected
+      ? this.renderLanguageGate(cfg, copy)
+      : !this.preChatCompleted
+        ? this.renderPreChatGate(cfg, copy)
+        : this.renderChatTimeline(copy);
+
+    const panelHtml = this.isOpen
+      ? `
+        <div class="panel" data-testid="omni-widget-panel" role="dialog" aria-label="${this.escapeAttr(title)}">
+          <div class="header">
+            <div class="header-left">
+              ${headerBanner}
+              <div>
+                <h2 class="title">${this.escapeHtml(title)}</h2>
+                <p class="subtitle">${this.escapeHtml(cfg.appearance.welcome_tagline || copy.online)}</p>
+              </div>
+            </div>
+            <div class="header-actions">
+              ${
+                cfg.languages.supported_locales.length > 1
+                  ? `<button type="button" class="icon-btn" data-action="cycle-lang">${this.escapeHtml(this.locale.toUpperCase())}</button>`
+                  : ''
+              }
+              ${
+                !isInline
+                  ? `<button type="button" class="icon-btn" data-action="close" aria-label="${this.escapeAttr(copy.closeChat)}">✕</button>`
+                  : ''
+              }
+            </div>
+          </div>
+          ${panelBody}
+          ${this.errorBanner ? `<div class="error" data-testid="omni-widget-error">${this.escapeHtml(this.errorBanner)}</div>` : ''}
+          ${this.languageSelected && this.preChatCompleted ? this.renderComposer(cfg, copy) : ''}
+          <div class="footer">
+            <span>${cfg.appearance.show_powered_by ? this.escapeHtml(copy.poweredBy) : ''}</span>
+            ${
+              this.languageSelected && this.preChatCompleted
+                ? `<div class="tools">
+                    ${cfg.advanced.enable_attachments ? `<button type="button" class="tool-btn" data-action="attach" title="${this.escapeAttr(copy.attachFile)}">📎</button><input type="file" data-el="file-input" style="display:none" />` : ''}
+                    ${cfg.advanced.enable_emoji_picker ? `<button type="button" class="tool-btn" data-action="toggle-emoji" title="${this.escapeAttr(copy.pickEmoji)}">😊</button>` : ''}
+                    ${this.emojiOpen ? `<div class="emoji-pop" data-testid="omni-widget-emoji-pop">${EMOJI_LIST.map((e) => `<button type="button" class="emoji-item" data-emoji="${e}">${e}</button>`).join('')}</div>` : ''}
+                  </div>`
+                : ''
+            }
+          </div>
+        </div>
+      `
+      : '';
+
+    const launcherHtml = !isInline
+      ? `<button type="button" class="launcher" data-action="toggle" data-testid="omni-widget-launcher" aria-label="${this.escapeAttr(this.isOpen ? copy.closeChat : copy.openChat)}">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </button>`
+      : '';
+
+    this.shadow.innerHTML = `${style}<div class="wrap">${panelHtml}${launcherHtml}</div>`;
+    this.bindEvents();
+  }
+
+  private renderLanguageGate(cfg: PublicWidgetConfig, copy: ReturnType<typeof getWidgetCopy>): string {
+    const buttons = cfg.languages.supported_locales
+      .map(
+        (loc) =>
+          `<button type="button" class="lang-btn" data-select-lang="${this.escapeAttr(loc)}">${this.escapeHtml(getLocaleDisplayName(loc))}</button>`,
+      )
+      .join('');
+    return `
+      <div class="gate" data-testid="omni-widget-lang-gate">
+        <h3>${this.escapeHtml(copy.chooseLanguageTitle)}</h3>
+        <p>${this.escapeHtml(copy.chooseLanguageSubtitle)}</p>
+        <div class="lang-grid">${buttons}</div>
+      </div>
+    `;
+  }
+
+  private renderPreChatGate(cfg: PublicWidgetConfig, copy: ReturnType<typeof getWidgetCopy>): string {
+    const fields = cfg.advanced.pre_chat_fields ?? ['name', 'email'];
+    return `
+      <form class="gate" data-el="prechat-form" data-testid="omni-widget-prechat-form">
+        <h3>${this.escapeHtml(copy.preChatTitle)}</h3>
+        ${fields.includes('name') ? `<div class="field"><label>${this.escapeHtml(copy.nameLabel)}</label><input name="name" type="text" required /></div>` : ''}
+        ${fields.includes('email') ? `<div class="field"><label>${this.escapeHtml(copy.emailLabel)}</label><input name="email" type="email" required /></div>` : ''}
+        ${fields.includes('phone') ? `<div class="field"><label>${this.escapeHtml(copy.phoneLabel)}</label><input name="phone_number" type="tel" /></div>` : ''}
+        <button type="submit" class="primary-btn">${this.escapeHtml(copy.startConversation)}</button>
+      </form>
+    `;
+  }
+
+  private renderChatTimeline(copy: ReturnType<typeof getWidgetCopy>): string {
+    const rows = this.messages
+      .map((m) => {
+        const incoming = m.message_type === 'incoming' || m.message_type === 0;
+        return `<div class="msg ${incoming ? 'msg-in' : 'msg-out'}" data-testid="omni-widget-msg">${this.escapeHtml(m.content)}</div>`;
+      })
+      .join('');
+    return `<div class="body" data-testid="omni-widget-messages" aria-label="${this.escapeAttr(copy.online)}">${rows}</div>`;
+  }
+
+  private renderComposer(_cfg: PublicWidgetConfig, copy: ReturnType<typeof getWidgetCopy>): string {
+    return `
+      <div class="composer">
+        <div class="composer-row">
+          <textarea rows="1" data-el="input" data-testid="omni-widget-input" placeholder="${this.escapeAttr(copy.typeMessage)}">${this.escapeHtml(this.draftText)}</textarea>
+          <button type="button" class="send-btn" data-action="send" data-testid="omni-widget-send" aria-label="${this.escapeAttr(copy.send)}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  private bindEvents(): void {
+    if (!this.shadow) return;
+
+    this.shadow.querySelector('[data-action="toggle"]')?.addEventListener('click', () => {
+      if (this.isOpen) this.close();
+      else this.open();
+    });
+
+    this.shadow.querySelector('[data-action="close"]')?.addEventListener('click', () => this.close());
+
+    this.shadow.querySelector('[data-action="cycle-lang"]')?.addEventListener('click', () => {
+      const list = this.config?.languages.supported_locales ?? ['en', 'ar'];
+      const nextIdx = (list.indexOf(this.locale) + 1) % list.length;
+      this.locale = list[nextIdx] ?? 'en';
+      this.messages = this.messages.filter((m) => m.id !== 'welcome-0');
+      this.seedWelcomeIfEmpty();
+      this.render();
+    });
+
+    this.shadow.querySelectorAll('[data-select-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = (btn as HTMLElement).getAttribute('data-select-lang') ?? 'en';
+        this.locale = chosen;
+        this.languageSelected = true;
+        this.messages = [];
+        this.seedWelcomeIfEmpty();
+        this.render();
+        if (this.preChatCompleted && !this.options.previewMode) {
+          void this.ensureSession();
+        }
+      });
+    });
+
+    this.shadow.querySelector('[data-el="prechat-form"]')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const form = e.currentTarget as HTMLFormElement;
+      const fd = new FormData(form);
+      this.preChatCompleted = true;
+      this.render();
+      void this.ensureSession({
+        name: String(fd.get('name') ?? ''),
+        email: String(fd.get('email') ?? ''),
+        phone_number: String(fd.get('phone_number') ?? ''),
+      });
+    });
+
+    const input = this.shadow.querySelector('[data-el="input"]') as HTMLTextAreaElement | null;
+    input?.addEventListener('input', () => {
+      this.draftText = input.value;
+    });
+    input?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        void this.handleSend();
+      }
+    });
+
+    this.shadow.querySelector('[data-action="send"]')?.addEventListener('click', () => {
+      void this.handleSend();
+    });
+
+    this.shadow.querySelector('[data-action="toggle-emoji"]')?.addEventListener('click', () => {
+      this.emojiOpen = !this.emojiOpen;
+      this.render();
+    });
+
+    this.shadow.querySelectorAll('[data-emoji]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const emoji = (btn as HTMLElement).getAttribute('data-emoji') ?? '';
+        this.draftText += emoji;
+        this.emojiOpen = false;
+        this.render();
+      });
+    });
+
+    const fileInput = this.shadow.querySelector('[data-el="file-input"]') as HTMLInputElement | null;
+    this.shadow.querySelector('[data-action="attach"]')?.addEventListener('click', () => {
+      fileInput?.click();
+    });
+    fileInput?.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (file) {
+        void this.handleSend(file);
+      }
+    });
+  }
+
+  private escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  private escapeAttr(str: string): string {
+    return this.escapeHtml(str).replace(/'/g, '&#39;');
+  }
+}
