@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="<%= @language %>" dir="<%= @language == 'ar' ? 'rtl' : 'ltr' %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= @article&.title || @center&.title || @texts[:title] %></title>
+  <style><%== @style %></style>
+</head>
+<body>
+<% if @center %>
+  <header>
+    <% if @logo %><img src="<%= @logo %>" alt=""><% end %>
+    <a href="<%= @center.path %>?lang=<%= @language %>"><strong><%= @center.title || @texts[:title] %></strong></a>
+    <% other = @language == 'ar' ? 'en' : 'ar' %>
+    <% if @article.nil? %>
+      <a class="lang" href="<%= @center.path %>?lang=<%= other %>" lang="<%= other %>"><%= @texts[:other] %></a>
+    <% elsif @translation %>
+      <a class="lang" href="<%= @center.path %>/a/<%= @translation.id %>" lang="<%= other %>"><%= @texts[:other] %></a>
+    <% end %>
+  </header>
+<% end %>
+<main><%= yield %></main>
+</body>
+</html>

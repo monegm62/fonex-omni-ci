@@ -1,0 +1,64 @@
+{
+  "page1": {
+    "data": {
+      "products": {
+        "total_count": 3,
+        "page_info": { "current_page": 1, "page_size": 2, "total_pages": 2 },
+        "items": [
+          {
+            "sku": "DRILL-100",
+            "name": "Cordless Drill 18V",
+            "url_key": "cordless-drill-18v",
+            "url_suffix": ".html",
+            "stock_status": "IN_STOCK",
+            "short_description": { "html": "<p>Compact <b>drill</b> with LED</p><script>x()</script>" },
+            "image": { "url": "https://cdn.shop.test/media/drill-100.jpg" },
+            "price_range": {
+              "minimum_price": {
+                "final_price": { "value": 1499.5, "currency": "EGP" }
+              }
+            }
+          },
+          {
+            "sku": "CABLE-0",
+            "name": "USB Cable Free",
+            "url_key": "usb-cable",
+            "url_suffix": "",
+            "stock_status": "IN_STOCK",
+            "short_description": { "html": "<p>Demo cable</p>" },
+            "image": { "url": "https://cdn.shop.test/media/cable.jpg" },
+            "price_range": {
+              "minimum_price": {
+                "final_price": { "value": 0, "currency": "EGP" }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "page2": {
+    "data": {
+      "products": {
+        "total_count": 3,
+        "page_info": { "current_page": 2, "page_size": 2, "total_pages": 2 },
+        "items": [
+          {
+            "sku": "MAT-200",
+            "name": "Floor Mat",
+            "url_key": "floor-mat",
+            "url_suffix": ".html",
+            "stock_status": "OUT_OF_STOCK",
+            "short_description": { "html": "<p>Washable mat</p>" },
+            "image": { "url": "" },
+            "price_range": {
+              "minimum_price": {
+                "final_price": { "value": null, "currency": "EGP" }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
