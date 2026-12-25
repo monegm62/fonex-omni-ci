@@ -1,0 +1,294 @@
+# Fonex Omni — Local Development Environment ONLY
+# Production uses native Ubuntu 24.04 + systemd (see installer/ in Phase 12).
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fonex_omni_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-fonex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fonex_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-schemas.sql:/docker-entrypoint-initdb.d/01-init-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fonex} -d ${POSTGRES_DB:-fonex_omni_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm", "--http-relative-path=/auth"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_dev_only}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_PROXY_HEADERS: xforwarded
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realm-fonex-omni.json:/opt/keycloak/data/import/realm-fonex-omni.json:ro
+      - ./keycloak/themes/fonex-omni:/opt/keycloak/themes/fonex-omni:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /auth/realms/fonex-omni/.well-known/openid-configuration HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q 'issuer' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  omni-core:
+    build:
+      context: ../chatwoot
+      dockerfile: ../dev/docker/omni-core.Dockerfile
+    environment:
+      RAILS_ENV: development
+      CW_EDITION: ce
+      META_WEBHOOK_BASE_URL: ${META_WEBHOOK_BASE_URL:-}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:-dev_only_secret_key_base_change_me_in_production_0123456789abcdef}
+      OMNI_SERVICE_TOKEN_SECRET: ${OMNI_SERVICE_TOKEN_SECRET:-dev_only_service_token_secret_change_me}
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:-dev_only_flows_service_token_secret_change_me}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:-dev_only_secrets_key_change_me}
+      OMNI_FILE_LINK_TTL_DAYS: ${OMNI_FILE_LINK_TTL_DAYS:-7}
+      # Mail servers inside the network that e-mail channels may use (exact names or addresses, comma separated).
+      OMNI_MAIL_ALLOWED_INTERNAL_HOSTS: ${OMNI_MAIL_ALLOWED_INTERNAL_HOSTS:-}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: ${POSTGRES_DB:-fonex_omni_dev}
+      POSTGRES_USERNAME: ${POSTGRES_USER:-fonex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fonex_dev_password}
+      REDIS_URL: redis://redis:6379/0
+      OMNI_OIDC_ISSUER: ${OMNI_OIDC_ISSUER:-http://localhost:8088/auth/realms/fonex-omni}
+      OMNI_OIDC_JWKS_URL: ${OMNI_OIDC_JWKS_URL:-http://keycloak:8080/auth/realms/fonex-omni/protocol/openid-connect/certs}
+      OMNI_OIDC_CLIENT_ID: ${OMNI_OIDC_CLIENT_ID:-omni-web}
+      OMNI_OIDC_JIT_PROVISION: "true"
+      OMNI_AI_URL: http://omni-ai:8001
+      OMNI_FLOWS_URL: http://omni-flows:8002
+      OMNI_VOICE_URL: http://omni-voice:8003
+      OMNI_INSTALLED_SERVICES: ${OMNI_INSTALLED_SERVICES:-omni-ai,omni-flows,omni-voice}
+      OMNI_DEFAULT_TIMEZONE: ${OMNI_DEFAULT_TIMEZONE:-Africa/Cairo}
+    volumes:
+      # The worker saves the files customers send and the web process serves them: one shared, lasting place.
+      - core_storage:/app/storage
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  omni-worker:
+    build:
+      context: ../chatwoot
+      dockerfile: ../dev/docker/omni-core.Dockerfile
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    volumes:
+      - core_storage:/app/storage
+    environment:
+      RAILS_ENV: development
+      CW_EDITION: ce
+      META_WEBHOOK_BASE_URL: ${META_WEBHOOK_BASE_URL:-}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:-dev_only_secret_key_base_change_me_in_production_0123456789abcdef}
+      OMNI_SERVICE_TOKEN_SECRET: ${OMNI_SERVICE_TOKEN_SECRET:-dev_only_service_token_secret_change_me}
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:-dev_only_flows_service_token_secret_change_me}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:-dev_only_secrets_key_change_me}
+      OMNI_FILE_LINK_TTL_DAYS: ${OMNI_FILE_LINK_TTL_DAYS:-7}
+      # Mail servers inside the network that e-mail channels may use (exact names or addresses, comma separated).
+      OMNI_MAIL_ALLOWED_INTERNAL_HOSTS: ${OMNI_MAIL_ALLOWED_INTERNAL_HOSTS:-}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: ${POSTGRES_DB:-fonex_omni_dev}
+      POSTGRES_USERNAME: ${POSTGRES_USER:-fonex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fonex_dev_password}
+      REDIS_URL: redis://redis:6379/0
+      OMNI_OIDC_ISSUER: ${OMNI_OIDC_ISSUER:-http://localhost:8088/auth/realms/fonex-omni}
+      OMNI_OIDC_JWKS_URL: ${OMNI_OIDC_JWKS_URL:-http://keycloak:8080/auth/realms/fonex-omni/protocol/openid-connect/certs}
+      OMNI_OIDC_CLIENT_ID: ${OMNI_OIDC_CLIENT_ID:-omni-web}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  omni-ai:
+    build:
+      context: ../omni-ai
+      args:
+        OMNI_AI_EXTRAS: voice
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fonex}:${POSTGRES_PASSWORD:-fonex_dev_password}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+      REDIS_URL: redis://redis:6379/1
+      OMNI_CORE_URL: http://omni-core:3000
+      OMNI_FLOWS_URL: http://omni-flows:8002
+      OMNI_SERVICE_TOKEN_SECRET: ${OMNI_SERVICE_TOKEN_SECRET:-dev_only_service_token_secret_change_me}
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:-dev_only_flows_service_token_secret_change_me}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:-dev_only_secrets_key_change_me}
+      # Developer machine and CI only: local addresses and plain child processes for custom tools.
+      OMNI_AI_DEV_UNSAFE: ${OMNI_AI_DEV_UNSAFE:-true}
+      OMNI_AI_ALLOWED_INTERNAL_HOSTS: ${OMNI_AI_ALLOWED_INTERNAL_HOSTS:-}
+      OMNI_OIDC_ISSUER: ${OMNI_OIDC_ISSUER:-http://localhost:8088/auth/realms/fonex-omni}
+      OMNI_OIDC_JWKS_URL: ${OMNI_OIDC_JWKS_URL:-http://keycloak:8080/auth/realms/fonex-omni/protocol/openid-connect/certs}
+      OMNI_OIDC_CLIENT_ID: ${OMNI_OIDC_CLIENT_ID:-omni-web}
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Celery worker for omni-ai background jobs (KB/MCP sync, evals, Sales extraction). All tasks use
+  # the default queue; -B runs the beat schedule in the same process (dev only, one worker).
+  omni-ai-worker:
+    build:
+      context: ../omni-ai
+    command: ["celery", "-A", "app.celery_app", "worker", "-B", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fonex}:${POSTGRES_PASSWORD:-fonex_dev_password}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+      REDIS_URL: redis://redis:6379/1
+      OMNI_CORE_URL: http://omni-core:3000
+      OMNI_FLOWS_URL: http://omni-flows:8002
+      OMNI_SERVICE_TOKEN_SECRET: ${OMNI_SERVICE_TOKEN_SECRET:-dev_only_service_token_secret_change_me}
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:-dev_only_flows_service_token_secret_change_me}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:-dev_only_secrets_key_change_me}
+      # Developer machine and CI only: local addresses and plain child processes for custom tools.
+      OMNI_AI_DEV_UNSAFE: ${OMNI_AI_DEV_UNSAFE:-true}
+      OMNI_AI_ALLOWED_INTERNAL_HOSTS: ${OMNI_AI_ALLOWED_INTERNAL_HOSTS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Voice-note transcription: its own queue, one note at a time and no beat, so a long note never
+  # holds up replies or the other jobs. The model is downloaded on the first note and kept in
+  # whisper_models.
+  omni-ai-voice-worker:
+    build:
+      context: ../omni-ai
+      args:
+        OMNI_AI_EXTRAS: voice
+    command: ["celery", "-A", "app.celery_app", "worker", "-Q", "omni_ai_voice", "--concurrency", "1", "--prefetch-multiplier", "1", "--loglevel=info"]
+    # Enough for the `small` model; raise both together for a larger one.
+    mem_limit: ${OMNI_VOICE_MEM_LIMIT:-3g}
+    environment:
+      OMNI_AI_WHISPER_MODEL: ${OMNI_AI_WHISPER_MODEL:-small}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fonex}:${POSTGRES_PASSWORD:-fonex_dev_password}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+      REDIS_URL: redis://redis:6379/1
+      OMNI_CORE_URL: http://omni-core:3000
+      OMNI_FLOWS_URL: http://omni-flows:8002
+      OMNI_SERVICE_TOKEN_SECRET: ${OMNI_SERVICE_TOKEN_SECRET:-dev_only_service_token_secret_change_me}
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:-dev_only_flows_service_token_secret_change_me}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:-dev_only_secrets_key_change_me}
+      # Developer machine and CI only: local addresses and plain child processes for custom tools.
+      OMNI_AI_DEV_UNSAFE: ${OMNI_AI_DEV_UNSAFE:-true}
+      OMNI_AI_ALLOWED_INTERNAL_HOSTS: ${OMNI_AI_ALLOWED_INTERNAL_HOSTS:-}
+    volumes:
+      - whisper_models:/root/.cache/huggingface
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  omni-flows:
+    build:
+      context: ../omni-flows
+    # Four code workers of up to 256 MB each, and the service itself. pids counts threads.
+    mem_limit: 1536m
+    pids_limit: 512
+    environment:
+      PORT: 8002
+      DATABASE_URL: postgres://${POSTGRES_USER:-fonex}:${POSTGRES_PASSWORD:-fonex_dev_password}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+      REDIS_URL: redis://redis:6379/2
+      OMNI_CORE_URL: http://omni-core:3000
+      OMNI_AI_URL: http://omni-ai:8001
+      OMNI_FLOWS_SERVICE_TOKEN_SECRET: ${OMNI_FLOWS_SERVICE_TOKEN_SECRET:-dev_only_flows_service_token_secret_change_me}
+      OMNI_SECRETS_KEY: ${OMNI_SECRETS_KEY:-dev_only_secrets_key_change_me}
+      OMNI_OIDC_ISSUER: ${OMNI_OIDC_ISSUER:-http://localhost:8088/auth/realms/fonex-omni}
+      OMNI_OIDC_JWKS_URL: ${OMNI_OIDC_JWKS_URL:-http://keycloak:8080/auth/realms/fonex-omni/protocol/openid-connect/certs}
+      OMNI_OIDC_CLIENT_ID: ${OMNI_OIDC_CLIENT_ID:-omni-web}
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  omni-voice:
+    build:
+      context: ../omni-voice
+    environment:
+      PORT: 8003
+      DATABASE_URL: postgres://${POSTGRES_USER:-fonex}:${POSTGRES_PASSWORD:-fonex_dev_password}@postgres:5432/${POSTGRES_DB:-fonex_omni_dev}
+      REDIS_URL: redis://redis:6379/3
+      OMNI_OIDC_ISSUER: ${OMNI_OIDC_ISSUER:-http://localhost:8088/auth/realms/fonex-omni}
+      OMNI_OIDC_JWKS_URL: ${OMNI_OIDC_JWKS_URL:-http://keycloak:8080/auth/realms/fonex-omni/protocol/openid-connect/certs}
+      OMNI_OIDC_CLIENT_ID: ${OMNI_OIDC_CLIENT_ID:-omni-web}
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  omni-web:
+    build:
+      context: ../omni-web
+      dockerfile: ../dev/docker/omni-web.Dockerfile
+    environment:
+      VITE_OIDC_AUTHORITY: ${VITE_OIDC_AUTHORITY:-http://localhost:8088/auth/realms/fonex-omni}
+      VITE_OIDC_CLIENT_ID: ${VITE_OIDC_CLIENT_ID:-omni-web}
+      VITE_API_BASE_URL: /api/omni/v1
+    ports:
+      - "5173:5173"
+    depends_on:
+      - omni-core
+
+  widget:
+    build:
+      context: ../widget
+      dockerfile: ../dev/docker/widget.Dockerfile
+    ports:
+      - "5174:5174"
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8088:80"
+    volumes:
+      - ./nginx/dev.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - keycloak
+      - omni-core
+      - omni-web
+      - widget
+      - omni-ai
+      - omni-flows
+      - omni-voice
+
+volumes:
+  postgres_data:
+  redis_data:
+  core_storage:
+  whisper_models:
