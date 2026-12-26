@@ -1,0 +1,61 @@
+{
+  "channel": {
+    "id": 1,
+    "inbox_id": 1,
+    "name": "Acme WhatsApp",
+    "channel_kind": "whatsapp_cloud",
+    "tag": "answers_wa",
+    "brand_label": "+15550100100",
+    "enabled": true,
+    "connection_status": "connected",
+    "last_error": null,
+    "banner_url": null,
+    "website_token": null,
+    "created_at": "2026-01-15T10:00:00Z",
+    "updated_at": "2026-01-15T10:00:00Z",
+    "phone_masked": "+15 55 •••• 0100",
+    "restriction": null,
+    "external_account_id": "111",
+    "webhook_verify_token": "demo-verify-token",
+    "webhook_url": "http://www.example.com/webhooks/whatsapp/+15550100100",
+    "masked_credentials": {
+      "api_key": {
+        "configured": true,
+        "last4": "oken"
+      },
+      "app_secret": {
+        "configured": true,
+        "last4": "cret"
+      },
+      "phone_number_id": {
+        "configured": true,
+        "last4": "****"
+      },
+      "business_account_id": {
+        "configured": true,
+        "last4": "****"
+      }
+    },
+    "channel_details": {
+      "phone_number": "+15550100100",
+      "provider": "whatsapp_cloud",
+      "phone_number_id": "111",
+      "quality_rating": null,
+      "business_account_id": "222",
+      "webhook_error": "not_subscribed",
+      "app_callback_url": "/webhooks/whatsapp",
+      "templates_count": 0,
+      "templates_updated_at": null,
+      "marketing_api": {
+        "route": "automatic",
+        "address": "messages",
+        "missing": "not_checked",
+        "checked_at": null
+      },
+      "messaging_account_id": null
+    },
+    "widget_settings": null,
+    "inactivity_settings": {},
+    "deploy": null
+  }
+}

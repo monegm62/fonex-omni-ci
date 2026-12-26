@@ -1,0 +1,21 @@
+<article>
+  <h1><%= @article.title %></h1>
+  <%== @article.body_html %>
+</article>
+<% unless @thanks %><img src="<%= @center.path %>/a/<%= @article.id %>/seen" alt="" width="1" height="1"><% end %>
+<hr>
+<% if @thanks %>
+  <p role="status"><%= @texts[:thanks] %></p>
+<% else %>
+  <form method="post" action="<%= @center.path %>/a/<%= @article.id %>/vote">
+    <p><strong><%= @texts[:question] %></strong></p>
+    <label for="comment"><%= @texts[:comment] %></label>
+    <textarea id="comment" name="comment" rows="3" maxlength="1000"></textarea>
+    <button type="submit" name="helpful" value="yes"><%= @texts[:yes] %></button>
+    <button type="submit" name="helpful" value="no"><%= @texts[:no] %></button>
+  </form>
+<% end %>
+<% unless @related.empty? %>
+  <h2><%= @texts[:related] %></h2>
+  <%= render 'omni/help/links', articles: @related %>
+<% end %>

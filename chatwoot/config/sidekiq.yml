@@ -1,0 +1,60 @@
+# Sample configuration file for Sidekiq.
+# Options here can still be overridden by cmd line args.
+# Place this file at config/sidekiq.yml and Sidekiq will
+# pick it up automatically.
+---
+:verbose: false
+:concurrency: <%= ENV.fetch("SIDEKIQ_CONCURRENCY", 10) %>
+:timeout: 25
+:max_retries: 3
+
+# Sidekiq will run this file through ERB when reading it so you can
+# even put in dynamic logic, like a host-specific queue.
+# http://www.mikeperham.com/2013/11/13/advanced-sidekiq-host-specific-queues/
+# https://github.com/sidekiq/sidekiq/wiki/Advanced-Options
+# Since queues are declared without waits, the jobs in lower ranking queues will only be processed
+# if there are no jobs in higher ranking queues.
+:queues:
+  - critical
+  - high
+  - omni_inbound
+  - medium
+  - default
+  - omni_ai
+  - monitors_live
+  # What Meta reports of a campaign: after every person who waits, before the campaign sends more.
+  - omni_reports
+  - campaigns
+  - action_mailbox_routing
+  - low
+  # Store event messages (omni_core): never ahead of customers' own messages.
+  - store_events
+  - scheduled_jobs
+  - deferred
+  - purgable
+  - housekeeping
+  - async_database_migration
+  - bulk_reindex_low
+  - monitors_backfill
+  - active_storage_analysis
+  - active_storage_purge
+  - action_mailbox_incineration
+
+# Outgoing webhooks wait for other people's servers. They have threads of their own: never list this queue
+# under :queues: above, or a slow receiver holds the workers that bring messages in and send them out.
+:capsules:
+  omni_webhooks:
+    :concurrency: <%= ENV.fetch("OMNI_WEBHOOK_WORKERS", 4) %>
+    :queues:
+      - omni_webhooks
+  # Mail servers belong to the companies, and one of them may be slow: same reason.
+  omni_mail:
+    :concurrency: <%= ENV.fetch("OMNI_MAIL_WORKERS", 3) %>
+    :queues:
+      - mailers
+
+# you can override concurrency based on environment
+production:
+  :concurrency: <%= ENV.fetch("SIDEKIQ_CONCURRENCY", 10) %>
+staging:
+  :concurrency: <%= ENV.fetch("SIDEKIQ_CONCURRENCY", 10) %>
