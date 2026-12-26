@@ -1,0 +1,614 @@
+{
+  "signed_out": [
+    "Missing bearer token",
+    "Invalid authentication token: {reason}",
+    "Token client/audience mismatch",
+    "Token missing required sub or email claim",
+    "Unauthorized",
+    "Invalid service token"
+  ],
+  "no_access": [
+    "Access to requested workspace denied",
+    "Requires at least '{role}' role",
+    "Supervisors only",
+    "You may not write in this conversation"
+  ],
+  "unavailable": [
+    "Workspace service unavailable",
+    "The conversation service is unavailable",
+    "The function service cannot be reached",
+    "The conversation cannot be checked right now"
+  ],
+  "not_found": [
+    "Not Found",
+    "Message not found",
+    "Suggestion not found",
+    "Custom tool not found",
+    "Eval case not found",
+    "Unknown eval pack",
+    "Eval run not found",
+    "Evaluation not found",
+    "Source not found",
+    "Task not found",
+    "MCP server not found",
+    "Workspace not found",
+    "Approval not found",
+    "Run not found",
+    "Scenario not found"
+  ],
+  "invalid_request": [
+    "Method Not Allowed",
+    "A function tool needs function_id",
+    "Only a function tool takes function_id",
+    "An MCP tool needs mcp_tool_id",
+    "A custom tool needs custom_tool_id",
+    "A built-in tool needs builtin_key",
+    "The draft is empty",
+    "tone is required",
+    "language is required",
+    "text is required for a sent event",
+    "value is required for a feedback event",
+    "Unknown expectations: {names}",
+    "Unknown criterion: {name}",
+    "This source has no setting {names}",
+    "chat_provider must be one of {names}",
+    "embedding_provider must be one of {names}",
+    "conversation_id does not match the path",
+    "after is not a page of this export",
+    "X-Omni-Workspace-Id header is required",
+    "The schema is too large",
+    "Unknown transport: {name}"
+  ],
+  "agent_not_found": [
+    "Agent not found",
+    "AI Agent not found",
+    "The AI Agent no longer exists",
+    "The AI Agent or its draft was deleted"
+  ],
+  "skill_not_found": [
+    "Skill not found"
+  ],
+  "conversation_not_found": [
+    "Conversation not found"
+  ],
+  "draft_missing": [
+    "This AI Agent has no draft"
+  ],
+  "no_earlier_version": [
+    "No earlier published version to go back to"
+  ],
+  "version_already_published": [
+    "This version is already the published one"
+  ],
+  "own_sub_agent": [
+    "An agent cannot be its own sub-agent"
+  ],
+  "sub_agent_loop": [
+    "Sub-agent {name} already delegates back to this agent"
+  ],
+  "unknown_agents": [
+    "Unknown agent ids: {ids}"
+  ],
+  "unknown_skills": [
+    "Unknown skill ids: {ids}"
+  ],
+  "unknown_sources": [
+    "Unknown source ids: {ids}"
+  ],
+  "unknown_tools": [
+    "Unknown MCP tool ids: {ids}",
+    "Unknown custom tool ids: {ids}",
+    "Unknown function id: {ids}",
+    "Unknown built-in tool: {ids}"
+  ],
+  "tool_added_twice": [
+    "Each tool can be added once"
+  ],
+  "unknown_parameter": [
+    "The tool has no such parameter: {names}"
+  ],
+  "no_ai_provider": [
+    "No AI provider is configured",
+    "No AI provider is configured for this workspace",
+    "Anthropic API key is not configured",
+    "An OpenAI-compatible provider needs a base URL",
+    "Azure OpenAI needs the resource endpoint",
+    "Unknown chat provider: {name}"
+  ],
+  "test_provider_off": [
+    "The test provider cannot be used in production"
+  ],
+  "no_agent_connected": [
+    "No agent connected"
+  ],
+  "routing_percentage": [
+    "Routing percentage must be between 1 and 100"
+  ],
+  "pending_approval": [
+    "Approve or reject the pending tool call first",
+    "Another tool call is waiting for approval"
+  ],
+  "call_decided": [
+    "This call was already approved or rejected"
+  ],
+  "call_expired": [
+    "This call waited more than 24 hours and expired; send a new message",
+    "This call was not decided in time and expired"
+  ],
+  "call_running": [
+    "This call is still running",
+    "A reply to this message is still running",
+    "A run with this flow_run_id is still running",
+    "This search is still running"
+  ],
+  "call_unfinished": [
+    "The decision was recorded but its reply did not finish; send a new message"
+  ],
+  "conversation_closed": [
+    "The conversation was closed or handed over to a person"
+  ],
+  "agent_inactive": [
+    "The AI Agent is not active",
+    "The AI Agent is not active on this channel"
+  ],
+  "agent_failed": [
+    "The AI Agent could not answer; a person takes over."
+  ],
+  "only_assignee": [
+    "Only the assignee can turn this on"
+  ],
+  "suggestion_running": [
+    "This suggestion is still being written"
+  ],
+  "search_empty": [
+    "The search question is empty after removing personal details"
+  ],
+  "file_no_rows": [
+    "This spreadsheet has no data rows. Add a header row and at least one row of data, then re-upload."
+  ],
+  "file_format": [
+    "The spreadsheet format is not supported."
+  ],
+  "file_type": [
+    "Supported files: {types}"
+  ],
+  "file_empty": [
+    "The file is empty"
+  ],
+  "file_too_large": [
+    "The file is larger than 20 MB"
+  ],
+  "file_unpacked_too_large": [
+    "The file is larger than 200 MB when unpacked"
+  ],
+  "file_too_heavy": [
+    "The file is too large to read"
+  ],
+  "file_unreadable": [
+    "The CSV file cannot be read",
+    "The PDF cannot be read",
+    "The Word file cannot be read"
+  ],
+  "file_no_text": [
+    "No text was found in the file"
+  ],
+  "request_too_large": [
+    "The request body is larger than 20 MB"
+  ],
+  "too_many_rows": [
+    "A table can have at most {count} rows"
+  ],
+  "too_many_columns": [
+    "A table can have at most {count} columns"
+  ],
+  "no_column_names": [
+    "The first row must name the columns"
+  ],
+  "column_without_name": [
+    "Column {number} has no name"
+  ],
+  "column_names_unique": [
+    "Column names must be unique"
+  ],
+  "columns_fixed": [
+    "Column setup is fixed when you create a source. To change it, replace the file with one that has the same columns, or delete this source and create a new one."
+  ],
+  "search_column_required": [
+    "At least one column should be marked as Search"
+  ],
+  "column_one_role": [
+    "A column can have only one role"
+  ],
+  "unknown_columns": [
+    "Unknown columns: {names}"
+  ],
+  "source_syncing": [
+    "This source is already syncing"
+  ],
+  "source_syncs_from_store": [
+    "This source syncs from its store"
+  ],
+  "source_needs_file": [
+    "Upload the new file to sync"
+  ],
+  "source_deleted": [
+    "The source was deleted"
+  ],
+  "source_not_shared": [
+    "This source is not shared with agents"
+  ],
+  "only_stores_sync": [
+    "Only store sources sync automatically"
+  ],
+  "sync_cooldown": [
+    "Wait 10 minutes after the last sync before you sync again."
+  ],
+  "sync_failed": [
+    "The sync could not be started; try again",
+    "The sync failed; try again"
+  ],
+  "sync_too_long": [
+    "The sync took too long and was stopped; try again later"
+  ],
+  "help_center_unreadable": [
+    "The help center could not be read; try again"
+  ],
+  "address_unresolved": [
+    "The address could not be resolved"
+  ],
+  "address_not_https": [
+    "Base URL must use https",
+    "Server URL must use https",
+    "Shopify store URL must use https",
+    "Store URL must use https",
+    "Website URL must use https",
+    "Transcription server URL must use https"
+  ],
+  "address_not_public": [
+    "Base URL must be a public https address",
+    "Server URL must be a public https address",
+    "Shopify store URL must be a public https address",
+    "Store URL must be a public https address",
+    "Website URL must be a public https address",
+    "Transcription server URL must be a public https address"
+  ],
+  "products_json_url": [
+    "URL must be a direct link to /products.json (e.g. https://store.com/products.json)"
+  ],
+  "store_url": [
+    "Store URL must be the store's address (e.g. https://store.com)"
+  ],
+  "store_view": [
+    "Store view code may contain only letters, numbers, hyphens, and underscores"
+  ],
+  "token_required": [
+    "Enter the integration access token"
+  ],
+  "token_again": [
+    "Enter the access token again when you change the store URL"
+  ],
+  "token_unreadable": [
+    "The stored access token cannot be read; enter it again"
+  ],
+  "token_refused": [
+    "The store refused the access token; enter a valid integration token"
+  ],
+  "store_refused_catalogue": [
+    "The store refused public catalogue access; ask the store administrator to allow this server or provide an integration token"
+  ],
+  "store_redirects": [
+    "The store redirects to {host}; use that address"
+  ],
+  "store_unreachable": [
+    "The store could not be reached; try again later"
+  ],
+  "store_error": [
+    "The store answered with an error (HTTP {status}); try again later"
+  ],
+  "store_not_magento": [
+    "The store's answer is not a Magento product list",
+    "The store's GraphQL answer is not a Magento product list",
+    "The Magento REST API was not found at this address; check the store URL",
+    "The Magento GraphQL API was not found at this address; check the store URL"
+  ],
+  "store_too_slow": [
+    "Reading the store took longer than 10 minutes; try again later"
+  ],
+  "store_too_large": [
+    "The store's catalogue is larger than Smart Search reads",
+    "The store's answer is larger than 20 MB"
+  ],
+  "store_too_many_pages": [
+    "The store has more than {pages} pages of products; Smart Search loads up to {count} products"
+  ],
+  "store_no_products": [
+    "The store returned no products"
+  ],
+  "store_all_filtered": [
+    "Every product was left out by the source's filters (out of stock or disabled); the previous products are kept"
+  ],
+  "store_product_types": [
+    "Stores with more than 50 product types should turn off product type filtering to avoid sync failures."
+  ],
+  "website_url": [
+    "Website URL must start with http:// or https://"
+  ],
+  "website_refused": [
+    "The website refused access; ask the site administrator to allow this server."
+  ],
+  "website_unreadable": [
+    "Page exceeds maximum size limit",
+    "Website request failed: {reason}",
+    "Too many redirects while reading website"
+  ],
+  "website_no_pages": [
+    "No readable pages were found at this website address."
+  ],
+  "mcp_syncing": [
+    "This server is already syncing"
+  ],
+  "url_required": [
+    "URL is required"
+  ],
+  "url_invalid": [
+    "Enter a valid http:// or https:// URL",
+    "base URL must start with http:// or https://"
+  ],
+  "url_with_key": [
+    "Put keys in a header, not in the URL"
+  ],
+  "duplicate_name": [
+    "Duplicate name",
+    "This name is already used",
+    "A scenario with this name exists"
+  ],
+  "header_names_unique": [
+    "Header names must be unique"
+  ],
+  "header_name_invalid": [
+    "Enter a valid header name"
+  ],
+  "header_value_required": [
+    "Enter a value for the header {name}"
+  ],
+  "header_value_invalid": [
+    "Enter a valid header value"
+  ],
+  "headers_again": [
+    "Enter the header values again when you change the URL"
+  ],
+  "headers_unreadable": [
+    "The saved header values cannot be read; enter them again"
+  ],
+  "name_reserved": [
+    "This name is reserved"
+  ],
+  "mcp_command_off": [
+    "stdio MCP servers are turned off on this installation"
+  ],
+  "mcp_command_required": [
+    "Enter the command that starts the server",
+    "The server has no command"
+  ],
+  "mcp_deleted": [
+    "The server was deleted"
+  ],
+  "mcp_unreachable": [
+    "The MCP server could not be reached",
+    "The MCP server did not answer in time"
+  ],
+  "mcp_refused": [
+    "The MCP server refused the request; check the URL and the headers"
+  ],
+  "mcp_error": [
+    "The MCP server answered with HTTP {error}",
+    "The MCP server returned an error: {error}"
+  ],
+  "mcp_changed": [
+    "The server settings changed during the sync; sync again"
+  ],
+  "name_required": [
+    "Name is required"
+  ],
+  "tool_name_rule": [
+    "Use up to 64 letters, numbers, hyphens or underscores, no spaces."
+  ],
+  "description_too_long": [
+    "Description must be 1000 characters or fewer"
+  ],
+  "language_required": [
+    "Language is required"
+  ],
+  "javascript_unavailable": [
+    "JavaScript tools are not available yet. Write this tool in Python."
+  ],
+  "source_required": [
+    "Source code is required"
+  ],
+  "entry_required": [
+    "Entry function is required"
+  ],
+  "code_syntax": [
+    "Fix the errors in the code."
+  ],
+  "function_not_defined": [
+    "The function {name} is not defined."
+  ],
+  "pick_entry": [
+    "Select an entry function to see its parameters."
+  ],
+  "no_parameters": [
+    "This function takes no parameters."
+  ],
+  "last_good_parameters": [
+    "Your code has a syntax error, so these parameters are from the last version that didn't."
+  ],
+  "last_good_functions": [
+    "Your code has a syntax error, so this list is from the last version that didn't."
+  ],
+  "unsupported_type": [
+    "This parameter type is not supported."
+  ],
+  "secrets_unique": [
+    "Secret names must be unique"
+  ],
+  "secret_name": [
+    "Use uppercase letters, digits and underscores; can't start with a digit"
+  ],
+  "secret_too_short": [
+    "Use at least 6 characters"
+  ],
+  "secrets_unreadable": [
+    "The saved secret values cannot be read; enter them again"
+  ],
+  "value_required": [
+    "Value is required",
+    "A success rule cannot be blank",
+    "A turn cannot be blank"
+  ],
+  "host_name": [
+    "Enter a valid host name"
+  ],
+  "network_list": [
+    "This tool has a network allow-list. Allow-lists need the egress proxy, which is not installed yet, so the tool does not run until the list is empty."
+  ],
+  "tool_unsaved": [
+    "You have unsaved changes. Please save first before testing."
+  ],
+  "bad_arguments": [
+    "Check the parameters. A value is empty or invalid."
+  ],
+  "tool_being_tested": [
+    "This tool is already being tested."
+  ],
+  "tools_busy": [
+    "Too many tools are running. Try again in a moment."
+  ],
+  "custom_tools_off": [
+    "Custom tools are off on this server.",
+    "Custom tools are off on this server: bubblewrap is not installed.",
+    "Custom tools are off on this server: their limits cannot be set.",
+    "Custom tools run only inside bubblewrap on a server.",
+    "Custom tools run only inside bubblewrap in production."
+  ],
+  "code_too_large": [
+    "The code is too large (over {size} KB)."
+  ],
+  "no_eval_cases": [
+    "This AI Agent has no eval cases to run"
+  ],
+  "too_many_scenarios": [
+    "At most {count} scenarios"
+  ],
+  "no_scenarios": [
+    "Add a scenario first"
+  ],
+  "simulations_busy": [
+    "Too many simulations are waiting. Try again shortly."
+  ],
+  "run_finished": [
+    "This run has already finished"
+  ],
+  "own_evaluation": [
+    "You cannot review, release, or resolve disputes on your own evaluation"
+  ],
+  "evaluation_incomplete": [
+    "Provide at least one criterion rating or critical decision",
+    "All {count} criteria must be scored before calibration is complete",
+    "Save a human review of all 7 criteria before releasing during calibration"
+  ],
+  "critical_flags_pending": [
+    "Confirm or dismiss pending critical flags before releasing this evaluation"
+  ],
+  "already_disputed": [
+    "This evaluation has already been disputed"
+  ],
+  "no_open_dispute": [
+    "No open dispute on this evaluation"
+  ],
+  "date_order": [
+    "'to' is before 'from'"
+  ],
+  "date_range": [
+    "The range is longer than {days} days",
+    "Choose 1 to {days} days"
+  ],
+  "provider_key_unreadable": [
+    "The stored API key cannot be read; save it again"
+  ],
+  "embedding_key_unreadable": [
+    "The stored embedding key cannot be read; save it again"
+  ],
+  "embedding_dimensions": [
+    "The embedding model returned {count} dimensions; Smart Search needs {needed}"
+  ],
+  "provider_error": [
+    "Anthropic returned a response that is not JSON",
+    "Provider returned a response that is not JSON",
+    "Anthropic returned an unexpected JSON shape",
+    "Provider returned an unexpected JSON shape",
+    "Provider returned no choices",
+    "The embedding model returned {count} of {wanted} vectors",
+    "Web search cannot be combined with other tools",
+    "Web search is only supported with Anthropic"
+  ],
+  "run_time_limit": [
+    "The AI Agent ran out of time for this reply",
+    "The tests ran out of time"
+  ],
+  "cost_cap": [
+    "The AI cost cap is reached",
+    "The monthly AI cost cap is reached",
+    "The AI cost cap for this conversation is reached",
+    "The workspace's monthly AI cost cap is reached",
+    "Stopped at the token or cost ceiling of one run"
+  ],
+  "too_many_model_calls": [
+    "Run budget of {count} model calls used"
+  ],
+  "too_many_steps": [
+    "No answer after {count} steps"
+  ],
+  "empty_answer": [
+    "The model returned an empty answer",
+    "The model's answer was not whole ({reason})",
+    "The judge did not return a readable answer"
+  ],
+  "tool_failures": [
+    "Tools failed twice in a row"
+  ],
+  "price_mismatch": [
+    "Price in reply did not match checked store price"
+  ],
+  "asked_for_person": [
+    "The customer asked for a person"
+  ],
+  "agent_handover": [
+    "The AI Agent promised a person"
+  ],
+  "internal_error": [
+    "Internal error",
+    "The run failed ({reason})"
+  ],
+  "run_stopped": [
+    "Cancelled: the client disconnected",
+    "cancelled"
+  ],
+  "run_not_finished": [
+    "The run did not finish",
+    "The tests could not run",
+    "The AI Agent's turn did not finish ({reason})"
+  ],
+  "eval_settings_changed": [
+    "The settings changed before the tests ran"
+  ],
+  "company_inactive": [
+    "The company is not active"
+  ],
+  "sync_replaced": [
+    "Stopped: a newer sync started"
+  ],
+  "unknown_placeholder": [
+    "The AI reply referred to personal data it was not given; a person takes over."
+  ]
+}

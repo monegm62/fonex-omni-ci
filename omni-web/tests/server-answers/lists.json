@@ -1,0 +1,68 @@
+{
+  "Api.ChannelKind": [
+    "messenger",
+    "facebook_comments",
+    "instagram_dm",
+    "instagram_comments",
+    "whatsapp_cloud",
+    "webchat",
+    "email"
+  ],
+  "Api.ChannelSummary['connection_status']": [
+    "connected",
+    "warning",
+    "disconnected"
+  ],
+  "Api.InboxConversationSummary['status']": [
+    "open",
+    "resolved",
+    "pending",
+    "snoozed"
+  ],
+  "Api.InboxMessageItem['message_type']": [
+    "incoming",
+    "outgoing",
+    "activity",
+    "template"
+  ],
+  "Api.SentimentValue": [
+    "negative",
+    "neutral",
+    "positive",
+    "unknown"
+  ],
+  "Api.SentimentOverrideValue": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "Api.InboxTicketItem['status']": [
+    "open",
+    "in_progress",
+    "pending",
+    "resolved",
+    "closed"
+  ],
+  "Api.InboxTicketItem['priority']": [
+    "low",
+    "medium",
+    "high",
+    "urgent"
+  ],
+  "Api.QueueEntryItem['status']": [
+    "queued",
+    "assigned",
+    "completed",
+    "abandoned"
+  ],
+  "Api.SocialCommentItem['platform']": [
+    "facebook",
+    "instagram"
+  ],
+  "NonNullable<Api.OmniUserProfile['role']>": [
+    "collaborator",
+    "agent",
+    "supervisor",
+    "admin"
+  ]
+}

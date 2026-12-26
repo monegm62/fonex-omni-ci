@@ -1,0 +1,9 @@
+[Unit]
+Description=Fonex Omni: check the server and tell when a problem starts or ends
+After=docker.service
+
+[Service]
+Type=oneshot
+User=DEPLOY_USER
+ExecStart=/bin/bash /home/DEPLOY_USER/fonex-omni-deploy/assets/alert.sh
+TimeoutStartSec=4min

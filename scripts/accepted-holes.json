@@ -1,0 +1,61 @@
+[
+  {
+    "package": "image_processing",
+    "ids": [
+      "GHSA-jm85-wxjw-3vv5",
+      "GHSA-v99p-m5vm-fqqc"
+    ],
+    "reason": "Needs options chosen by the caller; our picture sizes are fixed in the code. Chatwoot 4.21.0 has 2.2.2.",
+    "look_again": "2027-03-01"
+  },
+  {
+    "package": "oauth2",
+    "ids": [
+      "GHSA-cmh8-5q25-68v6",
+      "GHSA-h4fh-g8xf-8255"
+    ],
+    "reason": "nginx closes Chatwoot's sign-in pages that use it. Chatwoot 4.21.0 has 2.1.0.",
+    "look_again": "2027-03-01"
+  },
+  {
+    "package": "bootsnap",
+    "ids": [
+      "GHSA-g89x-j74c-fw84"
+    ],
+    "reason": "Needs somebody on the same machine who may already write into the application's own cache folder.",
+    "look_again": "2027-03-01"
+  },
+  {
+    "package": "jwt",
+    "ids": [
+      "GHSA-gp6v-qjfx-hrxc"
+    ],
+    "reason": "Low: a wrong not-before time in a token, and only Keycloak or we sign the tokens we read. Version 3 changes the calls; Chatwoot still has 2.10.",
+    "look_again": "2027-03-01"
+  },
+  {
+    "package": "rack-mini-profiler",
+    "ids": [
+      "GHSA-vpwq-mhp7-6mvh"
+    ],
+    "reason": "Development only: not in the image of a server.",
+    "look_again": "2027-06-01"
+  },
+  {
+    "package": "simplecov",
+    "ids": [
+      "GHSA-v34c-wjr3-v6v9"
+    ],
+    "reason": "Tests only: not in the image of a server.",
+    "look_again": "2027-06-01"
+  },
+  {
+    "package": "rdoc",
+    "ids": [
+      "GHSA-f2h7-gh53-jh39",
+      "GHSA-r7hm-9qmr-qfh4"
+    ],
+    "reason": "Only its preview server on a developer's computer; the product never starts it.",
+    "look_again": "2027-06-01"
+  }
+]

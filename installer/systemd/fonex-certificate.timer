@@ -1,0 +1,10 @@
+[Unit]
+Description=Fonex Omni: look at the certificate every day
+
+[Timer]
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

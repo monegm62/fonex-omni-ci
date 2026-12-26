@@ -1,0 +1,91 @@
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+
+/** Who the person is. What they may do comes from omni-core, never from the token (ADR 0009). */
+export interface AuthenticatedActor {
+  subject: string;
+  email: string;
+}
+
+export interface VoiceAuthConfig {
+  issuer: string;
+  jwksUrl: string;
+  clientId: string;
+  keyResolver?: JWTVerifyGetKey;
+}
+
+const LOCALHOST_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i;
+const DEV_ISSUER = 'http://localhost:8088/auth/realms/fonex-omni';
+const DEV_JWKS_URL = 'http://localhost:8080/auth/realms/fonex-omni/protocol/openid-connect/certs';
+const DEV_CLIENT_ID = 'omni-web';
+
+export function resolveVoiceAuthConfig(
+  overrides?: Partial<VoiceAuthConfig>,
+  env: NodeJS.ProcessEnv = process.env,
+): VoiceAuthConfig {
+  const isProd = (env.NODE_ENV ?? '').toLowerCase() === 'production';
+  const issuer = (overrides?.issuer ?? env.OMNI_OIDC_ISSUER ?? '').trim();
+  const jwksUrl = (overrides?.jwksUrl ?? env.OMNI_OIDC_JWKS_URL ?? '').trim();
+  const clientId = (overrides?.clientId ?? env.OMNI_OIDC_CLIENT_ID ?? '').trim();
+
+  if (isProd) {
+    const missing: string[] = [];
+    if (!issuer) missing.push('OMNI_OIDC_ISSUER');
+    if (!jwksUrl) missing.push('OMNI_OIDC_JWKS_URL');
+    if (!clientId) missing.push('OMNI_OIDC_CLIENT_ID');
+    if (missing.length > 0) {
+      throw new Error(`Missing required OIDC env vars in production: ${missing.join(', ')}`);
+    }
+    if (LOCALHOST_RE.test(issuer)) {
+      throw new Error('OMNI_OIDC_ISSUER cannot point to localhost in production');
+    }
+    if (LOCALHOST_RE.test(jwksUrl)) {
+      throw new Error('OMNI_OIDC_JWKS_URL cannot point to localhost in production');
+    }
+    return { issuer, jwksUrl, clientId, keyResolver: overrides?.keyResolver };
+  }
+
+  return {
+    issuer: issuer || DEV_ISSUER,
+    jwksUrl: jwksUrl || DEV_JWKS_URL,
+    clientId: clientId || DEV_CLIENT_ID,
+    keyResolver: overrides?.keyResolver,
+  };
+}
+
+export class VoiceJwtVerifier {
+  private readonly keyResolver: JWTVerifyGetKey;
+  private readonly issuer: string;
+  private readonly clientId: string;
+
+  constructor(config: VoiceAuthConfig) {
+    this.issuer = config.issuer;
+    this.clientId = config.clientId;
+    this.keyResolver = config.keyResolver ?? createRemoteJWKSet(new URL(config.jwksUrl));
+  }
+
+  async verify(token: string): Promise<AuthenticatedActor> {
+    if (!token) throw new Error('Missing bearer token');
+    const { payload } = await jwtVerify(token, this.keyResolver, {
+      issuer: this.issuer,
+      algorithms: ['RS256'],
+    });
+
+    const azp = typeof payload['azp'] === 'string' ? payload['azp'] : '';
+    const aud = Array.isArray(payload.aud)
+      ? payload.aud
+      : typeof payload.aud === 'string'
+        ? [payload.aud]
+        : [];
+    if (this.clientId && azp !== this.clientId && !aud.includes(this.clientId)) {
+      throw new Error('Token client/audience mismatch');
+    }
+
+    const subject = typeof payload.sub === 'string' ? payload.sub.trim() : '';
+    const email = typeof payload['email'] === 'string' ? payload['email'].trim().toLowerCase() : '';
+    if (!subject || !email) {
+      throw new Error('Token missing required sub or email claim');
+    }
+
+    return { subject, email };
+  }
+}

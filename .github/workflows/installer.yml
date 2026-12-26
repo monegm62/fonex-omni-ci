@@ -1,0 +1,54 @@
+# The installer. Its own file and its own name: a deployment asks only "Fonex Omni CI" (deploy/fonex-deploy.sh).
+name: Fonex Omni installer
+
+on:
+  push:
+    branches: [main, 'phase-*']
+  schedule:
+    - cron: '30 2 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Installer scripts (stand-ins, shellcheck, units, packer)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash installer/tests/run.sh
+      - name: systemd accepts the units
+        run: |
+          sudo useradd --create-home fonex
+          mkdir units
+          for f in deploy/systemd/fonex-{backup,alert}.* installer/systemd/fonex-* packer/files/*.service; do
+            sed 's/DEPLOY_USER/fonex/g' "$f" > "units/${f##*/}"
+          done
+          systemd-analyze verify units/*.service units/*.timer
+      - uses: hashicorp/setup-packer@v3
+      - name: packer reads the template
+        run: |
+          touch package.tar
+          packer init packer
+          packer validate -var package=package.tar -var version=1.0.0 -var output=image packer
+
+  # An hour and 30 GB: not for every push.
+  whole:
+    name: Installer with real images (install, update, back, restore)
+    if: github.event_name != 'push' || github.ref_name == 'phase-12-installer'
+    needs: scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room on the disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo systemctl stop nginx apache2 2>/dev/null || true
+          df -h /
+      - run: sudo OPS_TEST_DISPOSABLE_SERVER=1 bash installer/tests/whole.sh "$RUNNER_TEMP/whole"
