@@ -1,0 +1,184 @@
+{
+ "flows": [
+  {
+   "id": 1,
+   "graph": {
+    "steps": [
+     {
+      "id": "s",
+      "type": "start",
+      "name": "s",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {}
+     },
+     {
+      "id": "c",
+      "type": "carousel",
+      "name": "c",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "cards": [
+        {
+         "id": "c1",
+         "title": "Card {{context.userInfo.name}}",
+         "subtitle": "s",
+         "media_url": "",
+         "buttons": [
+          {
+           "id": "a",
+           "title": "Buy",
+           "description": "",
+           "payload": [
+            {
+             "id": "a-k",
+             "key": "k",
+             "value": "1"
+            }
+           ],
+           "kind": "flow",
+           "url": ""
+          },
+          {
+           "id": "u",
+           "title": "Site",
+           "description": "",
+           "payload": [],
+           "kind": "url",
+           "url": "https://example.com"
+          }
+         ]
+        }
+       ],
+       "retry_count": 0,
+       "failure_messages": [
+        {
+         "id": "f0",
+         "text": "Please choose"
+        }
+       ],
+       "intents": []
+      }
+     },
+     {
+      "id": "t0",
+      "type": "text",
+      "name": "t0",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "chose a {{params.k}}",
+         "delay": 0
+        }
+       ]
+      }
+     },
+     {
+      "id": "bad",
+      "type": "text",
+      "name": "bad",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "settings": {
+       "responses": [
+        {
+         "id": "r1",
+         "text": "gave up",
+         "delay": 0
+        }
+       ]
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "s-out-c",
+      "source": "s",
+      "target": "c",
+      "source_port": "out"
+     },
+     {
+      "id": "c-option:a-t0",
+      "source": "c",
+      "target": "t0",
+      "source_port": "option:a"
+     },
+     {
+      "id": "c-failure-bad",
+      "source": "c",
+      "target": "bad",
+      "source_port": "failure"
+     }
+    ],
+    "viewport": {
+     "x": 0,
+     "y": 0,
+     "zoom": 1
+    }
+   },
+   "triggers": [
+    {
+     "key": "NEW_MESSAGE"
+    }
+   ]
+  }
+ ],
+ "script": [
+  {
+   "say": "hi"
+  },
+  {
+   "say": "Site"
+  }
+ ],
+ "expect": {
+  "outbound": [
+   {
+    "kind": "cards",
+    "cards": [
+     {
+      "title": "Card Sam",
+      "subtitle": "s",
+      "media_url": "",
+      "buttons": [
+       {
+        "title": "Buy",
+        "description": "",
+        "payload": "o:c:a"
+       },
+       {
+        "title": "Site",
+        "description": "",
+        "payload": "o:c:u",
+        "url": "https://example.com/"
+       }
+      ]
+     }
+    ]
+   },
+   "gave up"
+  ],
+  "trail": [
+   "s",
+   "c?",
+   "c<",
+   "c",
+   "bad"
+  ],
+  "statuses": [
+   "completed"
+  ]
+ }
+}
