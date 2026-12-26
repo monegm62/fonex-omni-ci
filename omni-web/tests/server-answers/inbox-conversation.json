@@ -1,0 +1,310 @@
+{
+  "conversation": {
+    "id": 1,
+    "display_id": 1,
+    "status": "open",
+    "snoozed_until": null,
+    "priority": "high",
+    "last_activity_at": "2026-01-15T10:00:00Z",
+    "created_at": "2026-01-15T10:00:00Z",
+    "waiting_since": "2026-01-15T10:00:00Z",
+    "unread_count": 0,
+    "can_reply": true,
+    "is_bot_handled": false,
+    "channel": {
+      "id": 1,
+      "inbox_id": 1,
+      "name": "Acme Webchat",
+      "kind": "webchat",
+      "product_catalog": false
+    },
+    "workgroup": {
+      "id": 1,
+      "name": "Support",
+      "priority": 5
+    },
+    "assignee": {
+      "id": 1,
+      "name": "Admin Demo",
+      "initials": "AD"
+    },
+    "contact": {
+      "id": 1,
+      "name": "Nadia Mansour",
+      "email": "nadia@example.test",
+      "phone_number": "+15550100101",
+      "initials": "NM",
+      "tags": [
+        "loyal"
+      ],
+      "gender": "female",
+      "age": "34",
+      "preferred_language": "ar",
+      "country": "Egypt",
+      "location": "Cairo",
+      "custom_attributes": {
+        "plan": "gold"
+      },
+      "metadata": {
+        "age": "34",
+        "gender": "female",
+        "country": "Egypt",
+        "company_name": "Example",
+        "other_emails": [
+          "nadia.2@example.test"
+        ],
+        "preferred_language": "ar",
+        "other_phone_numbers": [
+          "+15550100102"
+        ]
+      }
+    },
+    "labels": [
+      {
+        "id": 1,
+        "slug": "vip_customer",
+        "title": "VIP Customer",
+        "color": "#1AB296"
+      }
+    ],
+    "last_message": null,
+    "sentiment": {
+      "value": "positive",
+      "source": "ai",
+      "ai_sentiment": "positive",
+      "human_sentiment": null,
+      "message_id": 1,
+      "evidence_message_ids": [
+        1
+      ],
+      "evidence": [
+        {
+          "id": 1,
+          "content": "Is the blue shirt in stock?"
+        }
+      ]
+    },
+    "from_ad": true,
+    "sla": {
+      "policy": "Standard",
+      "kind": "first_response",
+      "paused": false,
+      "due_at": "2026-01-15T10:00:00Z",
+      "warn_at": "2026-01-15T10:00:00Z",
+      "answer_due_at": "2026-01-15T10:00:00Z"
+    },
+    "read_only": false,
+    "investigate_mode": false,
+    "is_assignee": true,
+    "requires_join": false,
+    "can_join": false,
+    "can_whisper": true,
+    "can_note": true,
+    "can_write": true,
+    "queue_entry": {
+      "id": 1,
+      "status": "assigned",
+      "priority": 1,
+      "handover_count": 0,
+      "enqueued_at": "2026-01-15T10:00:00Z",
+      "assigned_at": "2026-01-15T10:00:00Z",
+      "handover_deadline_at": "2026-01-15T10:00:00Z"
+    },
+    "social_comments": [
+      {
+        "id": 1,
+        "platform": "facebook",
+        "author_name": "Nadia",
+        "body": "Price?",
+        "is_hidden": false,
+        "is_deleted": false,
+        "replied_at": null,
+        "replied_dm_at": "2026-01-15T10:00:00Z"
+      }
+    ],
+    "csat": {
+      "rating": "satisfied",
+      "comment": "Quick answer"
+    },
+    "last_event_id": 1,
+    "messages_deleted_at": null,
+    "ad_referral": {
+      "message_id": 1,
+      "platform": "messenger",
+      "source_type": "ad",
+      "ad_id": "ad-1",
+      "title": "Summer",
+      "body": "New shirts",
+      "url": "https://example.com/ad",
+      "image_url": "https://example.com/ad.png",
+      "video_url": null,
+      "ref": "summer",
+      "received_at": "2026-01-15T10:00:00Z"
+    },
+    "social_post": {
+      "post_id": "post-1",
+      "url": "https://example.com/post",
+      "body": "New shirts",
+      "image_url": null,
+      "ad_id": null,
+      "ad_title": "Summer",
+      "muted": false,
+      "muted_until": null,
+      "can_mute": true
+    }
+  },
+  "messages": [
+    {
+      "id": 1,
+      "conversation_id": 1,
+      "content": "Is the blue shirt in stock?",
+      "message_type": "incoming",
+      "mode": "message",
+      "private": false,
+      "status": "sent",
+      "external_error": null,
+      "sender_type": "Contact",
+      "sender_id": 1,
+      "sender_name": "Nadia Mansour",
+      "sender_initials": "NM",
+      "content_attributes": {},
+      "template_params": null,
+      "attachments": [],
+      "created_at": "2026-01-15T10:00:00Z"
+    },
+    {
+      "id": 1,
+      "conversation_id": 1,
+      "content": "Yes, in all sizes.",
+      "message_type": "outgoing",
+      "mode": "message",
+      "private": false,
+      "status": "sent",
+      "external_error": null,
+      "sender_type": "User",
+      "sender_id": 1,
+      "sender_name": "Admin Demo",
+      "sender_initials": "AD",
+      "content_attributes": {},
+      "template_params": null,
+      "attachments": [],
+      "created_at": "2026-01-15T10:00:00Z"
+    },
+    {
+      "id": 1,
+      "conversation_id": 1,
+      "content": "Asked the store.",
+      "message_type": "outgoing",
+      "mode": "note",
+      "private": true,
+      "status": "sent",
+      "external_error": null,
+      "sender_type": "User",
+      "sender_id": 1,
+      "sender_name": "Admin Demo",
+      "sender_initials": "AD",
+      "content_attributes": {
+        "omni_kind": "note"
+      },
+      "template_params": null,
+      "attachments": [],
+      "created_at": "2026-01-15T10:00:00Z"
+    },
+    {
+      "id": 1,
+      "conversation_id": 1,
+      "content": "Offer the discount.",
+      "message_type": "outgoing",
+      "mode": "whisper",
+      "private": true,
+      "status": "sent",
+      "external_error": null,
+      "sender_type": "User",
+      "sender_id": 1,
+      "sender_name": "Admin Demo",
+      "sender_initials": "AD",
+      "content_attributes": {
+        "omni_kind": "whisper"
+      },
+      "template_params": null,
+      "attachments": [],
+      "created_at": "2026-01-15T10:00:00Z"
+    },
+    {
+      "id": 1,
+      "conversation_id": 1,
+      "content": "How was the service?",
+      "message_type": "template",
+      "mode": "template",
+      "private": false,
+      "status": "sent",
+      "external_error": null,
+      "sender_type": null,
+      "sender_id": null,
+      "sender_name": "System",
+      "sender_initials": "U",
+      "content_attributes": {},
+      "template_params": null,
+      "attachments": [],
+      "created_at": "2026-01-15T10:00:00Z"
+    },
+    {
+      "id": 1,
+      "conversation_id": 1,
+      "content": "Conversation was reopened",
+      "message_type": "activity",
+      "mode": "activity",
+      "private": false,
+      "status": "sent",
+      "external_error": null,
+      "sender_type": null,
+      "sender_id": null,
+      "sender_name": "System",
+      "sender_initials": "U",
+      "content_attributes": {},
+      "template_params": null,
+      "attachments": [],
+      "created_at": "2026-01-15T10:00:00Z"
+    },
+    {
+      "id": 1,
+      "conversation_id": 1,
+      "content": "Like this one",
+      "message_type": "incoming",
+      "mode": "message",
+      "private": false,
+      "status": "sent",
+      "external_error": null,
+      "sender_type": "Contact",
+      "sender_id": 1,
+      "sender_name": "Nadia Mansour",
+      "sender_initials": "NM",
+      "content_attributes": {},
+      "template_params": null,
+      "attachments": [
+        {
+          "id": 1,
+          "message_id": 1,
+          "file_type": "image",
+          "filename": "photo.png",
+          "content_type": "image/png",
+          "byte_size": 13,
+          "data_url": "https://files.example.com/photo.png",
+          "created_at": "2026-01-15T10:00:00Z"
+        }
+      ],
+      "created_at": "2026-01-15T10:00:00Z"
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "event_type": "manual_joined",
+      "summary": "Admin Demo joined",
+      "actor_user_id": 1,
+      "actor_name": "Admin Demo",
+      "metadata": {},
+      "occurred_at": "2026-01-15T10:00:00Z"
+    }
+  ]
+}

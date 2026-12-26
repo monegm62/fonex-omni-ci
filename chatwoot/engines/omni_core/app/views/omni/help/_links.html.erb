@@ -1,0 +1,5 @@
+<ul>
+  <% articles.each do |article| %>
+    <li><a href="<%= @center.path %>/a/<%= article.id %>"><%= article.title %></a></li>
+  <% end %>
+</ul>

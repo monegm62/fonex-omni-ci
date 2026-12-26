@@ -1,0 +1,142 @@
+{
+  "conversations": [
+    {
+      "id": 1,
+      "display_id": 1,
+      "status": "open",
+      "snoozed_until": null,
+      "priority": "high",
+      "last_activity_at": "2026-01-15T10:00:00Z",
+      "created_at": "2026-01-15T10:00:00Z",
+      "waiting_since": "2026-01-15T10:00:00Z",
+      "unread_count": 2,
+      "can_reply": true,
+      "is_bot_handled": false,
+      "channel": {
+        "id": 1,
+        "inbox_id": 1,
+        "name": "Acme Webchat",
+        "kind": "webchat",
+        "product_catalog": false
+      },
+      "workgroup": {
+        "id": 1,
+        "name": "Support",
+        "priority": 5
+      },
+      "assignee": {
+        "id": 1,
+        "name": "Admin Demo",
+        "initials": "AD"
+      },
+      "contact": {
+        "id": 1,
+        "name": "Nadia Mansour",
+        "email": "nadia@example.test",
+        "phone_number": "+15550100101",
+        "initials": "NM"
+      },
+      "labels": [
+        {
+          "id": 1,
+          "slug": "vip_customer",
+          "title": "VIP Customer",
+          "color": "#1AB296"
+        }
+      ],
+      "last_message": {
+        "id": 1,
+        "content": "Like this one",
+        "has_attachment": true,
+        "missing_attachment_type": null,
+        "message_type": "incoming",
+        "created_at": "2026-01-15T10:00:00Z"
+      },
+      "sentiment": {
+        "value": "positive",
+        "source": "ai",
+        "ai_sentiment": "positive",
+        "human_sentiment": null,
+        "message_id": 1,
+        "evidence_message_ids": [
+          1
+        ],
+        "evidence": []
+      },
+      "from_ad": true,
+      "sla": {
+        "policy": "Standard",
+        "kind": "first_response",
+        "paused": false,
+        "due_at": "2026-01-15T10:00:00Z",
+        "warn_at": "2026-01-15T10:00:00Z",
+        "answer_due_at": "2026-01-15T10:00:00Z"
+      },
+      "read_us": 1,
+      "activity_us": 1,
+      "cursor": "1,1,1,,"
+    },
+    {
+      "id": 1,
+      "display_id": 1,
+      "status": "open",
+      "snoozed_until": null,
+      "priority": null,
+      "last_activity_at": "2026-01-15T10:00:00Z",
+      "created_at": "2026-01-15T10:00:00Z",
+      "waiting_since": "2026-01-15T10:00:00Z",
+      "unread_count": 0,
+      "can_reply": true,
+      "is_bot_handled": false,
+      "channel": {
+        "id": 1,
+        "inbox_id": 1,
+        "name": "Acme Webchat",
+        "kind": "webchat",
+        "product_catalog": false
+      },
+      "workgroup": null,
+      "assignee": null,
+      "contact": {
+        "id": 1,
+        "name": "Visitor",
+        "email": null,
+        "phone_number": null,
+        "initials": "U"
+      },
+      "labels": [],
+      "last_message": null,
+      "sentiment": null,
+      "from_ad": false,
+      "sla": null,
+      "read_us": 1,
+      "activity_us": 1,
+      "cursor": "1,1,1,,"
+    }
+  ],
+  "meta": {
+    "total": 2,
+    "page": 1,
+    "per_page": 25,
+    "scope": "all",
+    "scope_counts": {
+      "all": 2,
+      "my_assigned": 1,
+      "all_assigned": 1,
+      "my_snoozed": 0,
+      "all_snoozed": 0,
+      "unassigned": 1,
+      "my_resolved": 0,
+      "all_resolved": 0,
+      "with_bot": 0
+    },
+    "history_cutoff_at": "2026-01-15T10:00:00Z",
+    "show_all_filters": true,
+    "show_metadata": true,
+    "show_aggregated_sessions": false,
+    "filtered_by_assigned": false,
+    "sla_enabled": true,
+    "listed_us": 1,
+    "counted_us": 1
+  }
+}

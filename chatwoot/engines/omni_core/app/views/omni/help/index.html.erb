@@ -1,0 +1,15 @@
+<h1 class="unseen"><%= @center.title || @texts[:title] %></h1>
+<%= render 'omni/help/search_form' %>
+<% if @articles.empty? %><p><%= @texts[:empty] %></p><% end %>
+<% @categories.each do |category| %>
+  <% next unless @articles[category.id] %>
+  <h2><%= category.name_in(@language) %></h2>
+  <%= render 'omni/help/links', articles: @articles[category.id] %>
+<% end %>
+<% if @articles[nil] %><%= render 'omni/help/links', articles: @articles[nil] %><% end %>
+<% if @page > 1 || @more %>
+  <p>
+    <% if @page > 1 %><a href="<%= @center.path %>?lang=<%= @language %>&amp;page=<%= @page - 1 %>"><%= @texts[:previous] %></a><% end %>
+    <% if @more %><a href="<%= @center.path %>?lang=<%= @language %>&amp;page=<%= @page + 1 %>"><%= @texts[:next] %></a><% end %>
+  </p>
+<% end %>

@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "demo-store-mcp"
+version = "0.1.0"
+description = "Fake online store exposed as an MCP server (Streamable HTTP) for Fonex Omni AI acceptance tests."
+requires-python = ">=3.12"
+dependencies = [
+  "mcp==2.3.*",
+  "uvicorn>=0.32.0,<1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+  "anyio>=4.6.0",
+  "ruff>=0.8.0",
+  "mypy>=1.13.0",
+]
+
+[project.scripts]
+demo-store-mcp = "demo_store_mcp.app:main"
+demo-store-export-csv = "demo_store_mcp.kb_csv:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["uvicorn", "uvicorn.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

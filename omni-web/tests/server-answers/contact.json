@@ -1,0 +1,96 @@
+{
+  "contact": {
+    "id": 1,
+    "name": "Nadia Mansour",
+    "initials": "NM",
+    "email": "nadia@example.test",
+    "phone_number": "+15550100101",
+    "location": "Cairo",
+    "country": "Egypt",
+    "country_code": "Egypt",
+    "gender": "female",
+    "age": "34",
+    "preferred_language": "ar",
+    "tags": [
+      "loyal"
+    ],
+    "custom_attributes": {
+      "plan": "gold"
+    },
+    "other_phone_numbers": [
+      "+15550100102"
+    ],
+    "other_emails": [
+      "nadia.2@example.test"
+    ],
+    "last_activity_at": "2026-01-15T10:00:00Z",
+    "created_at": "2026-01-15T10:00:00Z",
+    "updated_at": "2026-01-15T10:00:00Z",
+    "delete_preview": {
+      "conversations_count": 1,
+      "messages_count": 7,
+      "tickets_count": 1,
+      "is_online": false,
+      "has_open_conversations": true,
+      "has_open_tickets": true
+    }
+  },
+  "conversations": [
+    {
+      "id": 1,
+      "display_id": 1,
+      "status": "open",
+      "inbox_name": "Acme Webchat",
+      "assignee_name": "Admin Demo",
+      "created_at": "2026-01-15T10:00:00Z",
+      "last_activity_at": "2026-01-15T10:00:00Z"
+    }
+  ],
+  "tickets": [
+    {
+      "id": 1,
+      "ticket_number": 1001,
+      "display_number": "TKT-1001",
+      "subject": "Change the size",
+      "description_html": "",
+      "ticket_type": "inquiry",
+      "status": "open",
+      "priority": "high",
+      "category": null,
+      "tags": [
+        "size"
+      ],
+      "custom_attributes": {
+        "tags": [
+          "size"
+        ]
+      },
+      "due_at": "2026-01-15T10:00:00Z",
+      "overdue": false,
+      "attachments": [],
+      "created_at": "2026-01-15T10:00:00Z",
+      "updated_at": "2026-01-15T10:00:00Z",
+      "inbox_id": 1,
+      "inbox_name": "Acme Webchat",
+      "conversation_id": 1,
+      "contact_id": 1,
+      "contact_name": "Nadia Mansour",
+      "assignee_id": 1,
+      "assignee_name": "Admin Demo",
+      "workgroup_id": 1,
+      "workgroup_name": "Support",
+      "created_by_user_id": 1,
+      "created_by_name": "Admin Demo",
+      "created_by_initials": "AD"
+    }
+  ],
+  "notes": [
+    {
+      "id": 1,
+      "content": "Prefers the evening",
+      "user_id": 1,
+      "user_name": "Admin Demo",
+      "created_at": "2026-01-15T10:00:00Z"
+    }
+  ]
+}

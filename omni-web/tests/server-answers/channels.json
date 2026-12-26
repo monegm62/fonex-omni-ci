@@ -1,0 +1,78 @@
+{
+  "channels": [
+    {
+      "id": 1,
+      "inbox_id": 1,
+      "name": "Acme WhatsApp",
+      "channel_kind": "whatsapp_cloud",
+      "tag": "answers_wa",
+      "brand_label": "+15550100100",
+      "enabled": true,
+      "connection_status": "connected",
+      "last_error": null,
+      "banner_url": null,
+      "website_token": null,
+      "created_at": "2026-01-15T10:00:00Z",
+      "updated_at": "2026-01-15T10:00:00Z",
+      "phone_masked": "+15 55 •••• 0100",
+      "restriction": null
+    },
+    {
+      "id": 1,
+      "inbox_id": 1,
+      "name": "Acme Webchat",
+      "channel_kind": "webchat",
+      "tag": "answers_web",
+      "brand_label": "Acme Webchat",
+      "enabled": true,
+      "connection_status": "connected",
+      "last_error": null,
+      "banner_url": null,
+      "website_token": "demo-website-token",
+      "created_at": "2026-01-15T10:00:00Z",
+      "updated_at": "2026-01-15T10:00:00Z"
+    }
+  ],
+  "meta": {
+    "total": 2,
+    "page": 1,
+    "per_page": 20
+  },
+  "limits": {
+    "messenger": {
+      "used": 0,
+      "limit": 4,
+      "limited": false
+    },
+    "facebook_comments": {
+      "used": 0,
+      "limit": 4,
+      "limited": false
+    },
+    "instagram_dm": {
+      "used": 0,
+      "limit": 3,
+      "limited": false
+    },
+    "instagram_comments": {
+      "used": 0,
+      "limit": 3,
+      "limited": false
+    },
+    "whatsapp_cloud": {
+      "used": 1,
+      "limit": 3,
+      "limited": false
+    },
+    "webchat": {
+      "used": 1,
+      "limit": 4,
+      "limited": false
+    },
+    "email": {
+      "used": 0,
+      "limit": null,
+      "limited": false
+    }
+  }
+}

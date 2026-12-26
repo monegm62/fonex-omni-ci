@@ -1,0 +1,8 @@
+# An address from DHCP on every network card. For a fixed address write another file here: a name before "zz-fonex" wins.
+network:
+  version: 2
+  ethernets:
+    zz-fonex:
+      match: { name: "e*" }
+      dhcp4: true
+      optional: true

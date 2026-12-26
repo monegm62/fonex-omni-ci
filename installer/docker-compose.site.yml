@@ -1,0 +1,13 @@
+# The site file of a server made with install.sh: nginx, the only service that the network reaches.
+# product.sh writes it to the server at the installation and at each update. Do not edit it there.
+services:
+  nginx:
+    restart: unless-stopped
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - __SITE_DIR__/nginx.conf:/etc/nginx/nginx.conf:ro
+      - __SITE_DIR__/certs:/etc/nginx/certs:ro
+      - __SITE_DIR__/acme:/var/www/acme:ro
+    ulimits: { nofile: { soft: 20480, hard: 20480 } }

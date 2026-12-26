@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# The daily command of a server with Fonex Omni.   sudo omnictl <command>
+#
+#   status                        version, services, and what needs help
+#   health                        looks at everything once, as the alerts do
+#   check                         are the settings good for customers?
+#   logs [service] [-f]           what the services write
+#   restart [service]             one service, or all of them
+#   backup                        makes a backup now and tests it
+#   backups                       the backups on this server
+#   backup-to <place>             a second place: a mounted folder, or user@host:/folder
+#   restore <file|latest>         goes back to a backup. Everything newer is lost
+#   repeat-erases [run]           after a restore: names (run: erases again) the people who were erased since
+#   update <package>              installs a newer version; when it does not work, the old one comes back
+#   rollback                      back to the version before
+#   repair                        an update was cut off (power, a closed machine): back to the version before it
+#   certificate self-signed | letsencrypt <e-mail> | own <certificate> <key>
+#   address <name> [other names]  another name or address for the browser
+#   mail                          the mail server for invitations and "Forgot password?"
+#   new-password                  a new one-time password for the owner
+#   size [apply]                  after the server got more cores or memory
+#   setup [options of install.sh] the first steps, also again; on a VM image the first command
+#   uninstall [options]           see uninstall.sh --help
+#   version
+set -Eeuo pipefail
+umask 022 # containers read some of the files as other people
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# shellcheck source=installer/lib-install.sh
+. "$HERE/lib-install.sh"
+
+usage() { sed -n '2,/^set /{/^#/p}' "$HERE/omnictl" | sed 's/^# \{0,1\}//'; }
+fonex() { as_app bash "$HOME_DIR/fonex-deploy.sh" "$@"; }
+tool() { local name=$1; shift; as_app bash "$HOME_DIR/assets/$name.sh" "$@"; }
+
+after() { # what a deployment does not do: the settings of nginx, the timers, the number of the version
+  product after-update
+  write_units
+  start_timers
+}
+repair() {
+  fonex repair
+  after
+}
+update() {
+  local before RELEASE="" VERSION=""
+  one_at_a_time
+  installed || die "the product is not installed yet: use install.sh of the package"
+  check_room "${1:?the archive, or the folder of the unpacked package}"
+  [ ! -e "$HOME_DIR/state/in-progress" ] || repair
+  open_archive "$1"
+  check_package "$PACKAGE"
+  before=$(cat "$HOME_DIR/releases/$(running)/VERSION")
+  if [ "$RELEASE" = "$(running)" ]; then
+    after # also when the last update was cut off just before this
+    say "version $VERSION is already running"
+    return
+  fi
+  not_older "$VERSION" "$before" || die "version $before is running, this package is $VERSION. To go back: omnictl rollback"
+  say "from version $before to $VERSION"
+  take_package "$PACKAGE"
+  fonex package "$RELEASE" || die "version $VERSION was not installed. What runs now: omnictl status"
+  after # with the scripts of the new version
+  say "DONE: version $VERSION is running"
+}
+
+command=${1:-help}
+[ $# = 0 ] || shift
+case "$command" in
+  help | -h | --help) usage; exit ;;
+esac
+need_root
+case "$command" in setup | uninstall) ;; *) [ -f "$HOME_DIR/deploy.conf" ] || die "the product is not set up yet: sudo omnictl setup" ;; esac
+case "$command" in
+  status)
+    echo "version:  $(cat "$HOME_DIR/state/version" 2>/dev/null || echo "not finished: sudo omnictl setup")"
+    echo "address:  $(setting PUBLIC_URL)"
+    fonex status
+    ;;
+  version) cat "$HOME_DIR/state/version" ;;
+  health) product health ;;
+  check) tool production-check ;;
+  logs) if [ $# = 0 ]; then fonex compose logs --tail 200; else fonex compose logs --tail 200 "$@"; fi ;;
+  restart)
+    # "restart" makes no container again, so nothing can be lost.
+    # shellcheck disable=SC2086 # no name: all
+    fonex compose restart ${1:-}
+    ;;
+  backup) tool backup run; tool backup verify ;;
+  backups) tool backup list ;;
+  backup-to) product backup-to "${1:?a mounted folder, or user@host:/folder}" ;;
+  restore)
+    [ -t 0 ] || [ "${2:-}" = --yes ] || die "without a terminal: omnictl restore <file|latest> --yes"
+    if [ "${2:-}" != --yes ]; then
+      read -rp "Everything newer than this backup is lost, and the product stops meanwhile. Type yes: " answer
+      [ "$answer" = yes ] || die "nothing was changed"
+    fi
+    file=${1:?the backup file, or latest}
+    copy=""
+    if [ "$file" != latest ] && ! as_app test -r "$file"; then copy=$(give "$file"); file=$copy; fi
+    product restore "$file"
+    [ -z "$copy" ] || rm -f -- "$copy"
+    say "people whose data was erased after the backup are back: sudo omnictl repeat-erases"
+    ;;
+  repeat-erases) product repeat-erases "$@" ;;
+  update) update "$@" ;;
+  rollback)
+    fonex rollback
+    after
+    ;;
+  repair) repair ;;
+  certificate)
+    case "${1:-}" in
+      own) product certificate own "$(give "${2:?the certificate file}")" "$(give "${3:?the key file}")" ;;
+      letsencrypt) product certificate letsencrypt "${2:?an e-mail address}" ;;
+      *) product certificate "${1:?self-signed, letsencrypt or own}" ;;
+    esac
+    ;;
+  address)
+    product names "$@"
+    product address "$@"
+    [ "$(setting CERTIFICATE)" != self-signed ] || say "the certificate is self-signed now. For a real one: omnictl certificate"
+    ;;
+  mail)
+    read -rp "Mail server (for example mail.example.com): " host
+    read -rp "Port [587]: " port
+    read -rp "User (empty: the server asks for none): " user
+    password=""
+    if [ -n "$user" ]; then read -rsp "Password (you see nothing): " password; echo; fi
+    read -rp "Sender address: " from
+    printf '%s\n' "$password" | product mail "$host" "${port:-587}" "$user" "$from"
+    ;;
+  new-password)
+    password=$(product new-password)
+    echo "One-time password for $(product owner-email): $password"
+    ;;
+  size) tool size-server "$@" ;;
+  setup) exec bash "$HERE/install.sh" "$@" ;;
+  uninstall) exec bash "$HERE/uninstall.sh" "$@" ;;
+  *) usage; die "unknown command: $command" ;;
+esac

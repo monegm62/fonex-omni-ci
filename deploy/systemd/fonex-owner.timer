@@ -1,0 +1,10 @@
+[Unit]
+Description=Fonex Omni: look every 20 seconds what the owner asks for
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=20s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

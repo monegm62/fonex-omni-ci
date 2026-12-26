@@ -1,0 +1,24 @@
+/* Ports: white dots big enough to grab, over xyflow's own stylesheet. */
+.react-flow .flow-handle {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #64748b;
+  background: #fff;
+}
+.react-flow .flow-handle:hover,
+.react-flow .flow-handle:focus-visible {
+  border-color: var(--omni-primary);
+  background: var(--omni-primary);
+  outline: 2px solid var(--omni-primary);
+  outline-offset: 2px;
+}
+/* The hit area is larger than the dot. */
+.react-flow .flow-handle::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.react-flow__edge-path {
+  stroke: #64748b;
+  stroke-width: 1.5;
+}

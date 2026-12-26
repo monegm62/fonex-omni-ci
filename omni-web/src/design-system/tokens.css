@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+:root {
+  /* Core brand colors — runtime configurable via workspace_settings.branding (applyBrandTokens).
+     --omni-brand is the company's colour as it chose it, for surfaces, with --omni-on-brand for the text on it.
+     --omni-primary is the same colour for words, lines and icons on white: darker when the chosen one is too light. */
+  --omni-brand: #1B2559;
+  --omni-on-brand: #FFFFFF;
+  --omni-on-brand-soft: #D1D3DE;
+  --omni-brand-raised: #363F6D;
+  --omni-brand-dark: #131B45;
+  --omni-on-brand-dark: #FFFFFF;
+  --omni-primary: #1B2559;
+  --omni-primary-dark: #131B45;
+  /* The "line lamp" of an old switchboard: waiting customers, the active page, Send. */
+  --omni-accent: #FFC531;
+  --omni-on-accent: #131B45;
+  /* Follow the workspace's own colour. */
+  --omni-tint: color-mix(in srgb, var(--omni-brand) 6%, white);
+  --omni-tint-strong: color-mix(in srgb, var(--omni-brand) 12%, white);
+
+  /* Semantic colors (spec 01 §0) */
+  --omni-warning: #FE7312;
+  --omni-danger: #DC3545;
+  --omni-danger-dark: #B31E0D;
+  --omni-success: #017020;
+  --omni-ready: #12805C;
+
+  /* Typography & neutrals */
+  --omni-text-primary: #212529;
+  --omni-text-secondary: #596274;
+  --omni-text-muted: #6D6D6D;
+  --omni-bg-page: #F9FAFB;
+  --omni-bg-surface: #FFFFFF;
+  --omni-border: #EAECF0;
+  --omni-border-input: #D0D5DD;
+
+  /* Table & Badges */
+  --omni-table-header: var(--omni-tint-strong);
+  --omni-badge-info-bg: #E1F6FD;
+  --omni-badge-warn-bg: #FFF8E2;
+  --omni-badge-teal-bg: var(--omni-tint);
+  --omni-badge-success-bg: #EEF9EA;
+  --omni-badge-danger-bg: #FEF2F2;
+
+  /* Layout geometry & elevation */
+  --omni-sidebar-width: 260px;
+  --omni-sidebar-collapsed-width: 76px;
+  --omni-topbar-height: 64px;
+  --omni-radius-btn: 5px;
+  --omni-radius-table: 8px;
+  --omni-radius-card: 12px;
+  --omni-shadow-btn: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --omni-shadow-card: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+
+  /* Fonts */
+  --omni-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --omni-font-arabic: 'IBM Plex Sans Arabic', 'Inter', system-ui, sans-serif;
+}
+
+@layer base {
+  /* Grey enough to be an example, dark enough to be read. */
+  ::placeholder {
+    color: var(--omni-text-muted);
+    opacity: 1;
+  }
+
+  /* A button that is only an icon can be hit with a finger, however small the icon is. */
+  button:has(> svg:only-child) {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  /* An empty field has no text to take its direction from: it starts where the page starts. */
+  [dir="auto"]:placeholder-shown {
+    direction: inherit;
+  }
+}
+
+html {
+  font-family: var(--omni-font-sans);
+  color: var(--omni-text-primary);
+  background-color: var(--omni-bg-page);
+}
+
+html[dir="rtl"] {
+  font-family: var(--omni-font-arabic);
+}
+
+/* A surface in the company's colour. "White" inside it is the text that can be read there: white, or dark on a light
+   colour. So `text-white`, `text-white/80` and `bg-white/10` stay right for every company. */
+.omni-sidebar {
+  background: var(--omni-brand);
+  --color-white: var(--omni-on-brand);
+}
+
+/* The sections under the open one, when the sidebar changes its width: they appear in their new place instead of
+   flying there. Two names, because an animation starts again only when its name changes. */
+.omni-appear-narrow {
+  animation: omni-appear-narrow 0.2s ease-out;
+}
+
+.omni-appear-wide {
+  animation: omni-appear-wide 0.2s ease-out;
+}
+
+@keyframes omni-appear-narrow {
+  from { opacity: 0; }
+}
+
+@keyframes omni-appear-wide {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omni-appear-narrow,
+  .omni-appear-wide {
+    animation: none;
+  }
+}
+
+@layer utilities {
+  .bg-\[var\(--omni-primary\)\] {
+    background-color: var(--omni-brand);
+    --color-white: var(--omni-on-brand);
+  }
+
+  /* A white card laid on such a surface is still white paper (the numbers on the home page). */
+  .bg-\[var\(--omni-primary\)\] > * .bg-white {
+    --color-white: #FFFFFF;
+  }
+
+  .bg-\[var\(--omni-primary-dark\)\] {
+    background-color: var(--omni-brand-dark);
+    --color-white: var(--omni-on-brand-dark);
+  }
+
+  @media (hover: hover) {
+    .hover\:bg-\[var\(--omni-primary-dark\)\]:hover {
+      background-color: var(--omni-brand-dark);
+      --color-white: var(--omni-on-brand-dark);
+    }
+  }
+}
+
+.omni-card {
+  background: var(--omni-bg-surface);
+  border-radius: var(--omni-radius-card);
+  border: 1px solid var(--omni-border);
+  box-shadow: var(--omni-shadow-card);
+}
+
+.omni-btn {
+  height: 40px;
+  border-radius: var(--omni-radius-btn);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--omni-shadow-btn);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}

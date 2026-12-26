@@ -1,0 +1,30 @@
+# A workflow of its own: a hole that is published today says nothing about today's commit. The server deploys on the result
+# of "Fonex Omni CI" alone, so a red run here does not hold back the commit that repairs it.
+name: Known security holes
+
+on:
+  push:
+    branches: [main, 'phase-*']
+  # Also on days without a commit. GitHub does this for the default branch only.
+  schedule:
+    - cron: '20 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  known-holes:
+    name: Known holes in what we ship (Ruby, npm, Python, Keycloak, nginx)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4.13'
+      - run: gem install bundler-audit -v 0.9.3 && pipx install pip-audit
+      - name: Compare our versions with the public lists
+        run: python3 scripts/known-holes.py

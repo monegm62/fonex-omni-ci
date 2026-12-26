@@ -1,0 +1,13 @@
+[Unit]
+Description=Fonex Omni: daily encrypted backup, then a test restore of it
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# The account that owns ~/fonex-omni-deploy and may use docker.
+User=DEPLOY_USER
+ExecStart=/bin/bash /home/DEPLOY_USER/fonex-omni-deploy/assets/backup.sh run
+ExecStart=/bin/bash /home/DEPLOY_USER/fonex-omni-deploy/assets/backup.sh verify
+TimeoutStartSec=12h
+Nice=10

@@ -1,0 +1,109 @@
+{
+  "id": 1,
+  "name": "Sales",
+  "description": "",
+  "soul": "Sell laptops only.",
+  "is_active": true,
+  "is_attachment_aware": false,
+  "skill_ids": [
+    1
+  ],
+  "sub_agent_ids": [
+    1
+  ],
+  "source_ids": [
+    1
+  ],
+  "tools": [
+    {
+      "kind": "mcp",
+      "mcp_tool_id": 1,
+      "builtin_key": null,
+      "custom_tool_id": null,
+      "function_id": null,
+      "name": "find_order",
+      "server_id": 1,
+      "server_name": "Orders",
+      "hitl": true,
+      "terminal": true,
+      "available": true,
+      "customer_params": {
+        "phone": "phone"
+      },
+      "parameters": [
+        "phone"
+      ],
+      "read_only": false
+    },
+    {
+      "kind": "custom",
+      "mcp_tool_id": null,
+      "builtin_key": null,
+      "custom_tool_id": 1,
+      "function_id": null,
+      "name": "size_table",
+      "server_id": null,
+      "server_name": null,
+      "hitl": true,
+      "terminal": true,
+      "available": true,
+      "customer_params": {},
+      "parameters": [],
+      "read_only": false
+    },
+    {
+      "kind": "builtin",
+      "mcp_tool_id": null,
+      "builtin_key": "handover",
+      "custom_tool_id": null,
+      "function_id": null,
+      "name": "handover",
+      "server_id": "built-in",
+      "server_name": null,
+      "hitl": false,
+      "terminal": false,
+      "available": true,
+      "customer_params": {},
+      "parameters": [],
+      "read_only": false
+    }
+  ],
+  "updated_at": "2026-01-15T10:00:00+00:00",
+  "revision": 1,
+  "published_version": {
+    "id": 1,
+    "number": 1,
+    "published_at": "2026-01-15T10:00:00+00:00"
+  },
+  "draft": {
+    "id": 1,
+    "number": 2,
+    "base_version_id": 1,
+    "created_at": "2026-01-15T10:00:00+00:00",
+    "eval": {
+      "run_id": 1,
+      "status": "queued",
+      "reason_code": "eval_running",
+      "failed_cases": []
+    },
+    "notice": {
+      "id": 1,
+      "agent_id": 1,
+      "version_id": 1,
+      "eval_run_id": null,
+      "reason_code": "eval_critical_failed",
+      "message": "A critical test failed. Review the failed cases and fix the settings before turning the agent on.",
+      "messages": {
+        "en": "A critical test failed. Review the failed cases and fix the settings before turning the agent on.",
+        "ar": "فشل اختبار حرج. راجع الحالات الفاشلة وصحّح الإعدادات قبل التفعيل."
+      },
+      "failed_cases": [
+        {
+          "name": "guard",
+          "severity": "critical"
+        }
+      ],
+      "created_at": "2026-01-15T10:00:00+00:00"
+    }
+  }
+}

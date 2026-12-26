@@ -1,0 +1,15 @@
+# Worker 1 of 3 on a server: what a customer or an agent waits for. The three files together hold every
+# queue of config/sidekiq.yml (engine_queues_spec checks it); one process with that file still does all.
+---
+:concurrency: <%= ENV.fetch('SIDEKIQ_CONCURRENCY', 10) %>
+:timeout: 25
+:max_retries: 3
+:queues:
+  - critical
+  - high
+  - omni_inbound
+  - medium
+  - default
+  - action_mailbox_routing
+  # Millions during a campaign, and nobody waits for one: they are read when nothing above is left.
+  - omni_reports

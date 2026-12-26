@@ -1,0 +1,6 @@
+
+# Runs on Linux servers: a Windows checkout must not turn these into CRLF.
+deploy/** text eol=lf
+chatwoot/docker-entrypoint-omni.sh text eol=lf
+omni-ai/docker-entrypoint.sh text eol=lf
+omni-ai/scripts/*.sh text eol=lf
