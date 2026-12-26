@@ -1,0 +1,91 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "Returns",
+      "description": "",
+      "soul": "Help customers buy.",
+      "is_active": false,
+      "is_attachment_aware": false,
+      "skill_ids": [],
+      "sub_agent_ids": [],
+      "source_ids": [],
+      "tools": [],
+      "updated_at": "2026-01-15T10:00:00+00:00",
+      "revision": 0
+    },
+    {
+      "id": 1,
+      "name": "Sales",
+      "description": "",
+      "soul": "Sell laptops only.",
+      "is_active": true,
+      "is_attachment_aware": false,
+      "skill_ids": [
+        1
+      ],
+      "sub_agent_ids": [
+        1
+      ],
+      "source_ids": [
+        1
+      ],
+      "tools": [
+        {
+          "kind": "mcp",
+          "mcp_tool_id": 1,
+          "builtin_key": null,
+          "custom_tool_id": null,
+          "function_id": null,
+          "name": "find_order",
+          "server_id": 1,
+          "server_name": "Orders",
+          "hitl": true,
+          "terminal": true,
+          "available": true,
+          "customer_params": {
+            "phone": "phone"
+          },
+          "parameters": [
+            "phone"
+          ],
+          "read_only": false
+        },
+        {
+          "kind": "custom",
+          "mcp_tool_id": null,
+          "builtin_key": null,
+          "custom_tool_id": 1,
+          "function_id": null,
+          "name": "size_table",
+          "server_id": null,
+          "server_name": null,
+          "hitl": true,
+          "terminal": true,
+          "available": true,
+          "customer_params": {},
+          "parameters": [],
+          "read_only": false
+        },
+        {
+          "kind": "builtin",
+          "mcp_tool_id": null,
+          "builtin_key": "handover",
+          "custom_tool_id": null,
+          "function_id": null,
+          "name": "handover",
+          "server_id": "built-in",
+          "server_name": null,
+          "hitl": false,
+          "terminal": false,
+          "available": true,
+          "customer_params": {},
+          "parameters": [],
+          "read_only": false
+        }
+      ],
+      "updated_at": "2026-01-15T10:00:00+00:00",
+      "revision": 1
+    }
+  ]
+}

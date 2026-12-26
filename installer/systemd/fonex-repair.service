@@ -1,0 +1,16 @@
+[Unit]
+Description=Fonex Omni: after a power cut in the middle of an update, back to the version before
+After=docker.service
+Requires=docker.service
+ConditionPathExists=/home/DEPLOY_USER/fonex-omni-deploy/state/in-progress
+
+[Service]
+Type=oneshot
+User=DEPLOY_USER
+ExecStart=/bin/bash /home/DEPLOY_USER/fonex-omni-deploy/fonex-deploy.sh repair
+# systemd makes one $ of two.
+ExecStart=/bin/bash -c 'cd /home/DEPLOY_USER/fonex-omni-deploy && exec bash "releases/$$(cat state/current)/installer/product.sh" after-update'
+TimeoutStartSec=8h
+
+[Install]
+WantedBy=multi-user.target

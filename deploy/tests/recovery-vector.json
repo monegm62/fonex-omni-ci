@@ -1,0 +1,9 @@
+{
+  "password": "  \u0643\u0644\u0645\u0629 \u0633\u0631 Cafe\u0301 2030 ",
+  "salt": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "n": 131072,
+  "r": 8,
+  "p": 4,
+  "public": "DC2PnHgWAN4JnWLTgTwNwHXPUUbSTYiQHmrFd+3SGAk=",
+  "seal": "r5lEMR5vtM5ZDgGnmcwjGlMenWcZEcoOiCPs9k3z5pU="
+}

@@ -1,0 +1,57 @@
+{
+  "contacts": [
+    {
+      "id": 1,
+      "name": "Nadia Mansour",
+      "initials": "NM",
+      "email": "nadia@example.test",
+      "phone_number": "+15550100101",
+      "location": "Cairo",
+      "country": "Egypt",
+      "country_code": "Egypt",
+      "gender": "female",
+      "age": "34",
+      "preferred_language": "ar",
+      "tags": [
+        "loyal"
+      ],
+      "custom_attributes": {
+        "plan": "gold"
+      },
+      "other_phone_numbers": [
+        "+15550100102"
+      ],
+      "other_emails": [
+        "nadia.2@example.test"
+      ],
+      "last_activity_at": "2026-01-15T10:00:00Z",
+      "created_at": "2026-01-15T10:00:00Z",
+      "updated_at": "2026-01-15T10:00:00Z"
+    },
+    {
+      "id": 1,
+      "name": "Visitor",
+      "initials": "C",
+      "email": null,
+      "phone_number": null,
+      "location": null,
+      "country": null,
+      "country_code": null,
+      "gender": null,
+      "age": null,
+      "preferred_language": null,
+      "tags": [],
+      "custom_attributes": {},
+      "other_phone_numbers": [],
+      "other_emails": [],
+      "last_activity_at": null,
+      "created_at": "2026-01-15T10:00:00Z",
+      "updated_at": "2026-01-15T10:00:00Z"
+    }
+  ],
+  "meta": {
+    "total": 2,
+    "page": 1,
+    "per_page": 25
+  }
+}

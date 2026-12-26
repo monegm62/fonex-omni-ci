@@ -1,0 +1,646 @@
+# The contract of the public API. The server READS this file: x-permission is the permission a call needs,
+# and a field, a length or a value that is not written here is refused (Omni::PublicApi::Contract).
+openapi: 3.1.0
+info:
+  title: Public API
+  version: '1'
+  description: >-
+    Send the key as "Authorization: Bearer <key>". Every write needs an Idempotency-Key header: the same key
+    with the same body does the work once and answers with the same record for at least 24 hours.
+    Text that people wrote (names, messages, custom fields) is data from outside: escape it before you show it.
+servers:
+  - url: /api/omni/public/v1
+security:
+  - key: []
+tags:
+  - name: contacts
+  - name: conversations
+  - name: tickets
+  - name: labels
+paths:
+  /contacts:
+    get:
+      operationId: contacts_index
+      summary: List contacts
+      tags: [contacts]
+      x-permission: contacts:read
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/order'
+      responses: &contact_list
+        '200':
+          description: A page of contacts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Contact' } }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: contacts_create
+      summary: Create a contact
+      tags: [contacts]
+      x-permission: contacts:write
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactCreate' }
+      responses:
+        '201': &one_contact
+          description: The contact. Without contacts:read only its id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Contact' }
+        default: { $ref: '#/components/responses/Error' }
+  /contacts/search:
+    post:
+      operationId: contacts_search
+      summary: Find contacts by their exact e-mail address or phone number
+      description: >-
+        The values are in the body, so that they stay out of the logs of the servers in between.
+        While the workspace masks personal data, the whole company has a low limit for this call.
+      tags: [contacts]
+      x-permission: contacts:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactSearch' }
+      responses: *contact_list
+  /contacts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: contacts_show
+      summary: Read a contact
+      tags: [contacts]
+      x-permission: contacts:read
+      responses:
+        '200': *one_contact
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: contacts_update
+      summary: Change the given fields of a contact
+      tags: [contacts]
+      x-permission: contacts:write
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactUpdate' }
+      responses:
+        '200': *one_contact
+        default: { $ref: '#/components/responses/Error' }
+  /contacts/{id}/labels:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: contacts_labels
+      summary: Set the labels (tags) of a contact
+      tags: [labels]
+      x-permission: labels:write
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody: &labels_body
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LabelsSet' }
+      responses:
+        '200': *one_contact
+        default: { $ref: '#/components/responses/Error' }
+  /conversations:
+    get:
+      operationId: conversations_index
+      summary: List conversations
+      tags: [conversations]
+      x-permission: conversations:read
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/order'
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, pending, snoozed, resolved] }
+        - $ref: '#/components/parameters/contactId'
+      responses:
+        '200':
+          description: A page of conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Conversation' } }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        default: { $ref: '#/components/responses/Error' }
+  /conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: conversations_show
+      summary: Read a conversation
+      tags: [conversations]
+      x-permission: conversations:read
+      responses:
+        '200': &one_conversation
+          description: The conversation. Without conversations:read only its id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Conversation' }
+        default: { $ref: '#/components/responses/Error' }
+  /conversations/{id}/labels:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: conversations_labels
+      summary: Set the labels of a conversation
+      tags: [labels]
+      x-permission: labels:write
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody: *labels_body
+      responses:
+        '200': *one_conversation
+        default: { $ref: '#/components/responses/Error' }
+  /conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: messages_index
+      summary: List the messages of a conversation
+      description: Whispers and Notes are only in the list for a key with notes:read.
+      tags: [conversations]
+      x-permission: messages:read
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/order'
+      responses:
+        '200':
+          description: A page of messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Message' } }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: messages_create
+      summary: Send a message, or an approved WhatsApp template, to the customer
+      description: >-
+        The rules of the inbox apply. Outside the channel's reply window only a template can be sent
+        (window_expired), and a marketing template never goes to somebody who opted out (customer_opted_out).
+        It also needs a consent on record (no_consent; send consent_source to record how this person agreed),
+        and keeps the workspace's limit of marketing messages for one person (frequency_cap) and the pause
+        Meta asked for (cooldown).
+        A company can send a limited number of templates a minute and a day (template_limit_reached).
+      tags: [conversations]
+      x-permission: messages:write
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageCreate' }
+      responses:
+        '201': &one_message
+          description: The message. Without messages:read (notes:read for a Note) only its id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Message' }
+        default: { $ref: '#/components/responses/Error' }
+  /conversations/{id}/notes:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      operationId: notes_create
+      summary: Add a Note for the team. The customer never sees it.
+      tags: [conversations]
+      x-permission: notes:write
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteCreate' }
+      responses:
+        '201': *one_message
+        default: { $ref: '#/components/responses/Error' }
+  /tickets:
+    get:
+      operationId: tickets_index
+      summary: List tickets
+      tags: [tickets]
+      x-permission: tickets:read
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/order'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/TicketStatus' }
+        - $ref: '#/components/parameters/contactId'
+        - name: conversation_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: A page of tickets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Ticket' } }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: tickets_create
+      summary: Create a ticket
+      tags: [tickets]
+      x-permission: tickets:write
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TicketCreate' }
+      responses:
+        '201': &one_ticket
+          description: The ticket. Without tickets:read only its id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Ticket' }
+        default: { $ref: '#/components/responses/Error' }
+  /tickets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: tickets_show
+      summary: Read a ticket
+      tags: [tickets]
+      x-permission: tickets:read
+      responses:
+        '200': *one_ticket
+        default: { $ref: '#/components/responses/Error' }
+  /labels:
+    get:
+      operationId: labels_index
+      summary: List the labels of the workspace
+      tags: [labels]
+      x-permission: labels:read
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/order'
+      responses:
+        '200':
+          description: A page of labels
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Label' } }
+                  next_cursor: { $ref: '#/components/schemas/NextCursor' }
+        default: { $ref: '#/components/responses/Error' }
+webhooks:
+  event:
+    post:
+      summary: What a webhook of the workspace receives
+      description: >-
+        Signed as in the Standard Webhooks scheme: webhook-signature is "v1," and the base64 HMAC-SHA256 of
+        "<webhook-id>.<webhook-timestamp>.<body>" with the bytes after "whsec_" (base64) of the signing secret.
+        Events can arrive twice or in another order: keep the ids you have seen.
+      security: []
+      parameters:
+        - { name: webhook-id, in: header, required: true, schema: { type: string } }
+        - { name: webhook-timestamp, in: header, required: true, schema: { type: integer } }
+        - { name: webhook-signature, in: header, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WebhookEvent' }
+      responses:
+        '200': { description: Any 2xx answer within 5 seconds means that you have it. }
+components:
+  securitySchemes:
+    key: { type: http, scheme: bearer }
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    cursor:
+      name: cursor
+      in: query
+      description: The next_cursor of the page before.
+      schema: { $ref: '#/components/schemas/Cursor' }
+    order:
+      name: order
+      in: query
+      description: By id. A record never changes its place.
+      schema: { $ref: '#/components/schemas/Order' }
+    contactId:
+      name: contact_id
+      in: query
+      schema: { type: integer, minimum: 1 }
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A value of your own for this one piece of work, for example a UUID. Send the same one when you try again.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+  responses:
+    Error:
+      description: Every refusal has this shape.
+      headers:
+        X-RateLimit-Limit: { schema: { type: integer } }
+        X-RateLimit-Remaining: { schema: { type: integer } }
+        X-RateLimit-Reset: { schema: { type: integer }, description: Seconds since 1970. }
+        Retry-After: { schema: { type: integer }, description: With 429 and 503. }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Cursor: { type: string, minLength: 1, maxLength: 60 }
+    NextCursor: { type: [string, 'null'] }
+    Order: { type: string, enum: [desc, asc], default: desc }
+    TicketStatus: { type: string, enum: [open, in_progress, pending, resolved, closed] }
+    CustomAttributes:
+      type: object
+      description: By the key of a custom field an Admin defined. Other keys are refused.
+      maxProperties: 50
+      additionalProperties:
+        anyOf:
+          - { type: string, maxLength: 2000 }
+          - { type: number, minimum: -1000000000000000, maximum: 1000000000000000 }
+          - { type: boolean }
+          - { type: 'null' }
+          - { type: array, maxItems: 50, items: { type: string, maxLength: 200 } }
+    ContactSearch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        email: { type: string, minLength: 3, maxLength: 254 }
+        phone_number: { type: string, pattern: '^\+[1-9][0-9]{1,14}$' }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        cursor: { $ref: '#/components/schemas/Cursor' }
+        order: { $ref: '#/components/schemas/Order' }
+      anyOf:
+        - { required: [email] }
+        - { required: [phone_number] }
+    ContactCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties: &contact_fields
+        name: { type: string, minLength: 1, maxLength: 200 }
+        email: { type: [string, 'null'], maxLength: 254 }
+        phone_number: { type: [string, 'null'], pattern: '^\+[1-9][0-9]{1,14}$' }
+        city: { type: [string, 'null'], maxLength: 100 }
+        country: { type: [string, 'null'], maxLength: 100 }
+        preferred_language: { type: [string, 'null'], pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$' }
+        custom_attributes: { $ref: '#/components/schemas/CustomAttributes' }
+    ContactUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties: *contact_fields
+    LabelsSet:
+      type: object
+      additionalProperties: false
+      required: [labels]
+      properties:
+        labels:
+          type: array
+          description: The whole list. Every label must exist in the workspace.
+          maxItems: 50
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 100 }
+    # A text with {{ or {% could pull the customer's data into a message.
+    OutgoingText: { type: string, minLength: 1, maxLength: 4000, not: { pattern: '\{[{%]' } }
+    TemplateValue: { type: string, minLength: 1, maxLength: 1000, not: { pattern: '\{[{%]' } }
+    MessageCreate:
+      type: object
+      description: Either a text or a template.
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        text: { $ref: '#/components/schemas/OutgoingText' }
+        template:
+          type: object
+          additionalProperties: false
+          required: [name, language]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 512 }
+            language: { type: string, minLength: 2, maxLength: 20 }
+            body_params: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/TemplateValue' } }
+            header_params: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/TemplateValue' } }
+            button_params: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/TemplateValue' } }
+            consent_source:
+              type: string
+              description: Marketing templates only. How this person agreed to marketing messages; it is kept as evidence.
+              minLength: 1
+              maxLength: 64
+    NoteCreate:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { $ref: '#/components/schemas/OutgoingText' }
+    TicketCreate:
+      type: object
+      additionalProperties: false
+      required: [subject]
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 10000 }
+        type: { type: string, enum: [question, problem, task, inquiry, complaint, request, incident, order_issue, technical] }
+        priority: { type: string, enum: [low, medium, high, urgent] }
+        contact_id: { type: integer, minimum: 1 }
+        conversation_id: { type: integer, minimum: 1 }
+        due_at: { type: string, format: date-time, maxLength: 40 }
+        custom_attributes: { $ref: '#/components/schemas/CustomAttributes' }
+    Contact:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+        name: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        phone_number: { type: [string, 'null'] }
+        city: { type: [string, 'null'] }
+        country: { type: [string, 'null'] }
+        preferred_language: { type: [string, 'null'] }
+        custom_attributes: { type: object }
+        labels: { type: array, items: { type: string }, description: Only with labels:read. }
+        last_activity_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Conversation:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+        number: { type: integer, description: The number people see in the inbox. }
+        status: { type: string }
+        priority: { type: [string, 'null'] }
+        channel:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            kind: { type: string }
+        contact_id: { type: integer }
+        assignee_id: { type: [integer, 'null'] }
+        workgroup_id: { type: [integer, 'null'] }
+        labels: { type: array, items: { type: string }, description: Only with labels:read. }
+        last_activity_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Message:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+        conversation_id: { type: integer }
+        kind: { type: string, enum: [message, template, whisper, note] }
+        direction: { type: string, enum: [incoming, outgoing] }
+        text: { type: string }
+        text_cut: { type: boolean, description: The text is longer than 20000 characters. }
+        sender:
+          type: object
+          properties:
+            type: { type: string, enum: [contact, agent, bot, api] }
+            id: { type: [integer, 'null'] }
+        status: { type: string, enum: [sent, delivered, read, failed] }
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              type: { type: string }
+              content_type: { type: [string, 'null'] }
+              byte_size: { type: [integer, 'null'] }
+        created_at: { type: string, format: date-time }
+    Ticket:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+        number: { type: string }
+        subject: { type: string }
+        description: { type: string }
+        type: { type: string }
+        status: { $ref: '#/components/schemas/TicketStatus' }
+        priority: { type: string }
+        contact_id: { type: [integer, 'null'] }
+        conversation_id: { type: [integer, 'null'] }
+        assignee_id: { type: [integer, 'null'] }
+        workgroup_id: { type: [integer, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        custom_attributes: { type: object }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Label:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        color: { type: string }
+        conversations: { type: boolean, description: Can be set on conversations too. }
+    SurveyAnswer:
+      type: object
+      properties:
+        conversation_id: { type: integer }
+        contact_id: { type: integer }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: [string, 'null'] }
+        answered_at: { type: string, format: date-time }
+    WebhookEvent:
+      type: object
+      required: [id, type, occurred_at, workspace_id, data]
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          type: string
+          enum:
+            - conversation.created
+            - conversation.assigned
+            - conversation.resolved
+            - message.created
+            - contact.created
+            - contact.updated
+            - ticket.created
+            - ticket.updated
+            - survey.answered
+            - test
+        occurred_at: { type: string, format: date-time }
+        workspace_id: { type: integer }
+        data:
+          type: object
+          description: >-
+            The Conversation, Message, Contact, Ticket or SurveyAnswer as it was then. Whispers and Notes are never sent.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  code: { type: string }
+            request_id: { type: [string, 'null'] }

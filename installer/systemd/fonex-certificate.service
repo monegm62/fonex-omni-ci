@@ -1,0 +1,11 @@
+[Unit]
+Description=Fonex Omni: renew the Let's Encrypt certificate when it is time
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=DEPLOY_USER
+# systemd makes one $ of two.
+ExecStart=/bin/bash -c 'cd /home/DEPLOY_USER/fonex-omni-deploy && exec bash "releases/$$(cat state/current)/installer/product.sh" renew'
+TimeoutStartSec=10min

@@ -1,0 +1,75 @@
+{
+  "channel": {
+    "id": 1,
+    "inbox_id": 1,
+    "name": "Acme Webchat",
+    "channel_kind": "webchat",
+    "tag": "answers_web",
+    "brand_label": "Acme Webchat",
+    "enabled": true,
+    "connection_status": "connected",
+    "last_error": null,
+    "banner_url": null,
+    "website_token": "demo-website-token",
+    "created_at": "2026-01-15T10:00:00Z",
+    "updated_at": "2026-01-15T10:00:00Z",
+    "external_account_id": null,
+    "webhook_verify_token": "demo-verify-token",
+    "webhook_url": null,
+    "masked_credentials": {},
+    "channel_details": {
+      "website_url": "https://widget.fonex-omni.local",
+      "website_token": "demo-website-token",
+      "hmac_mandatory": false,
+      "hmac_token_masked": "****0000",
+      "allowed_domains": ""
+    },
+    "widget_settings": {
+      "appearance": {
+        "primary_color": "#1B2559",
+        "bubble_color": "#1B2559",
+        "header_title": "",
+        "welcome_tagline": "We typically reply in a few minutes.",
+        "welcome_message": "Hello! How can we help you today?",
+        "launcher_style": "circle",
+        "show_powered_by": true,
+        "show_banner": true
+      },
+      "position": {
+        "side": "left",
+        "side_spacing": 24,
+        "bottom_spacing": 24,
+        "z_index": 9999
+      },
+      "security": {
+        "allowed_domains": "",
+        "hmac_mandatory": false
+      },
+      "advanced": {
+        "enable_attachments": true,
+        "enable_emoji_picker": true,
+        "enable_pre_chat_form": false,
+        "pre_chat_fields": [
+          "name",
+          "email"
+        ],
+        "enable_language_selector": true,
+        "enable_sound": true,
+        "allow_mobile_webview": true,
+        "auto_open_delay_sec": 0
+      }
+    },
+    "inactivity_settings": {},
+    "deploy": {
+      "website_token": "demo-website-token",
+      "widget_script_url": "http://www.example.com/widget/fonex-omni-widget.iife.js",
+      "preview_url": "http://www.example.com/app/setup/channels/1/preview",
+      "web_snippet": "<script\n  src=\"http://www.example.com/widget/fonex-omni-widget.iife.js\"\n  data-website-token=\"demo-website-token\"\n  data-base-url=\"http://www.example.com\"\n  async\n></script>",
+      "mobile_sdk": {
+        "webview_url": "http://www.example.com/widget/mobile.html?token=demo-website-token&baseUrl=http%3A%2F%2Fwww.example.com",
+        "ios_swift_hint": "WKWebView load URL with websiteToken=demo-website-token",
+        "android_kotlin_hint": "WebView loadUrl with JavaScriptInterface FonexOmniMobile (token=demo-website-token)"
+      }
+    }
+  }
+}
